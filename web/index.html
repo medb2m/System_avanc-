@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Système Avancé - Visualisation des Graphes</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📊 Système Avancé</h1>
+            <p class="subtitle">Comparaison Mono-thread vs Multi-thread</p>
+        </header>
+
+        <div class="main-content">
+            <div class="sidebar">
+                <h2>Exécutions disponibles</h2>
+                <div id="executions-list" class="executions-list">
+                    <div class="loading">Chargement...</div>
+                </div>
+                <button id="refresh-btn" class="btn btn-primary">🔄 Actualiser</button>
+            </div>
+
+            <div class="content">
+                <div id="no-selection" class="no-selection">
+                    <p>👈 Sélectionnez une exécution à gauche pour voir les graphes</p>
+                </div>
+
+                <div id="execution-details" class="execution-details" style="display: none;">
+                    <div class="execution-header">
+                        <h2 id="execution-title">Exécution</h2>
+                        <div class="execution-info">
+                            <div class="info-item">
+                                <span class="label">Taille matrice:</span>
+                                <span id="matrix-size">-</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="label">Threads:</span>
+                                <span id="num-threads">-</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="label">Temps MONO:</span>
+                                <span id="mono-time" class="time-mono">-</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="label">Temps MULTI:</span>
+                                <span id="multi-time" class="time-multi">-</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="label">Speedup:</span>
+                                <span id="speedup" class="speedup">-</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="graph-selector">
+                        <h3>Sélectionner un graphe:</h3>
+                        <select id="graph-select" class="graph-select">
+                            <option value="">-- Choisir un graphe --</option>
+                            <option value="time_comparison">Comparaison des temps</option>
+                            <option value="speedup">Speedup</option>
+                            <option value="cpu_usage">Utilisation CPU</option>
+                            <option value="memory_usage">Utilisation mémoire</option>
+                            <option value="efficiency">Efficacité</option>
+                        </select>
+                    </div>
+
+                    <div id="graph-container" class="graph-container">
+                        <div class="graph-placeholder">
+                            <p>📈 Sélectionnez un graphe ci-dessus</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
