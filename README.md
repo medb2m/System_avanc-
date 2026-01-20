@@ -26,24 +26,32 @@ systemeavance/
 
 ## Installation
 
-### Prérequis système
+### 🚀 Installation en une commande (recommandé)
 
-Sur Debian/Ubuntu, installez d'abord:
+**Installez tout automatiquement :**
+
 ```bash
-sudo apt install python3-venv python3-full build-essential
+./install.sh
 ```
 
-### Installation automatique (recommandé)
+Ce script va **tout installer automatiquement** :
+- ✅ Vérifier et installer les dépendances système (gcc, make, python3, etc.)
+- ✅ Créer l'environnement virtuel Python
+- ✅ Installer toutes les dépendances Python
+- ✅ Compiler tous les programmes C (serveur web + calculatrices)
+- ✅ Configurer la structure du projet
+- ✅ Vérifier que tout fonctionne
+
+Pas besoin d'installer quoi que ce soit manuellement ! Le script s'occupe de tout.
+
+### Alternative : Installation rapide
+
+Si vous avez déjà les dépendances système :
+
 ```bash
 chmod +x setup.sh
 ./setup.sh
 ```
-
-Ce script va :
-- Vérifier les prérequis
-- Créer un environnement virtuel Python
-- Installer toutes les dépendances
-- Compiler le serveur web
 
 ### Installation manuelle
 
@@ -51,10 +59,17 @@ Voir [INSTALL.md](INSTALL.md) pour les instructions détaillées.
 
 **Résumé rapide:**
 ```bash
+# Installer les dépendances système
+sudo apt install python3-venv python3-full build-essential
+
+# Configurer Python
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
+
+# Compiler les programmes C
 make
+cd c && make && cd ..
 ```
 
 ## Utilisation
@@ -115,3 +130,13 @@ python python/terminal_c.py
    ```
 
 Voir [USAGE.md](USAGE.md) pour plus de détails.
+
+## 📚 Documentation
+
+- **[INSTALLATION_GUIDE.md](INSTALLATION_GUIDE.md)** - Guide complet d'installation (toutes les méthodes)
+- **[INSTALLATION_SUMMARY.md](INSTALLATION_SUMMARY.md)** - Résumé des scripts d'installation
+- **[QUICKSTART.md](QUICKSTART.md)** - Démarrage rapide
+- **[USAGE.md](USAGE.md)** - Guide d'utilisation détaillé
+- **[INSTALL.md](INSTALL.md)** - Instructions d'installation détaillées
+- **[SERVER.md](SERVER.md)** - Documentation du serveur web
+- **[C_README.md](C_README.md)** - Documentation des programmes C

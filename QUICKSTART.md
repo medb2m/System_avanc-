@@ -1,5 +1,15 @@
 # Démarrage rapide
 
+## 📦 Pas encore installé ?
+
+Si vous n'avez pas encore installé le projet, utilisez la commande magique :
+
+```bash
+./install.sh
+```
+
+Ce script installe **TOUT** automatiquement (dépendances système, Python, compilation C).
+
 ## ✅ Installation terminée !
 
 Votre environnement est maintenant configuré. Voici comment utiliser le projet :

@@ -18,7 +18,27 @@ python3 --version  # Doit être 3.8 ou supérieur
 
 ## Installation
 
-### Méthode 1 : Script automatique (recommandé)
+### Méthode 1 : Installation complète automatique (recommandé ⭐)
+
+Cette méthode installe **TOUT** en une seule commande :
+
+```bash
+chmod +x install.sh
+./install.sh
+```
+
+Le script va :
+- ✅ Vérifier tous les prérequis système
+- ✅ Installer les dépendances manquantes (gcc, make, python3-venv, etc.)
+- ✅ Créer un environnement virtuel Python
+- ✅ Installer toutes les dépendances Python
+- ✅ Compiler le serveur web
+- ✅ Compiler les calculatrices C (mono et multi-thread)
+- ✅ Configurer la structure du projet
+- ✅ Rendre tous les scripts exécutables
+- ✅ Vérifier que tout fonctionne
+
+### Méthode 2 : Script automatique simple
 
 ```bash
 chmod +x setup.sh
