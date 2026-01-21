@@ -7,6 +7,7 @@ IMPORTANT: En Python, threading ne permet pas de vrai parallélisme pour les cal
 import numpy as np
 import multiprocessing as mp
 import time
+import threading
 from typing import Callable, Dict, Any, Optional
 import psutil
 import os
@@ -14,12 +15,22 @@ import os
 class PerformanceMonitor:
     """Monitor de performance pour mesurer CPU, mémoire, etc."""
     
-    def __init__(self):
+    def __init__(self, monitor_children=False, sampling_interval=0.2):
+        """
+        Args:
+            monitor_children: Si True, monitor aussi les processus enfants (pour multi-processus)
+            sampling_interval: Intervalle entre les échantillons en secondes (pour monitoring en arrière-plan)
+        """
         self.process = psutil.Process(os.getpid())
+        self.monitor_children = monitor_children
+        self.sampling_interval = sampling_interval
         self.start_time = None
         self.cpu_samples = []
         self.memory_samples = []
         self.timestamps = []
+        self._cpu_initialized = False
+        self._monitoring_thread = None
+        self._stop_monitoring = False
     
     def start(self):
         """Démarre le monitoring"""
@@ -27,6 +38,76 @@ class PerformanceMonitor:
         self.cpu_samples = []
         self.memory_samples = []
         self.timestamps = []
+        self._cpu_initialized = False
+        self._stop_monitoring = False
+        
+        # Initialiser cpu_percent en appelant une première fois
+        # Cela permet d'obtenir des valeurs correctes lors des appels suivants
+        try:
+            self.process.cpu_percent()
+        except:
+            pass
+        
+        # Démarrer le monitoring en arrière-plan
+        self._monitoring_thread = threading.Thread(target=self._monitoring_loop, daemon=True)
+        self._monitoring_thread.start()
+    
+    def _monitoring_loop(self):
+        """Boucle de monitoring en arrière-plan"""
+        while not self._stop_monitoring:
+            self.sample()
+            time.sleep(self.sampling_interval)
+    
+    def _get_cpu_percent(self):
+        """Obtient le pourcentage CPU de manière fiable"""
+        try:
+            if not self._cpu_initialized:
+                # Premier appel pour initialiser
+                self.process.cpu_percent(interval=0.1)
+                self._cpu_initialized = True
+            
+            # Obtenir la valeur CPU (interval=None utilise le dernier intervalle)
+            cpu = self.process.cpu_percent(interval=None)
+            
+            # Si on monitor les enfants (multi-processus), ajouter leur CPU
+            if self.monitor_children:
+                try:
+                    children = self.process.children(recursive=True)
+                    for child in children:
+                        try:
+                            child_cpu = child.cpu_percent(interval=None)
+                            if child_cpu > 0:
+                                cpu += child_cpu
+                        except (psutil.NoSuchProcess, psutil.AccessDenied):
+                            pass
+                except (psutil.NoSuchProcess, psutil.AccessDenied):
+                    pass
+            
+            return max(0.0, cpu)
+        except Exception:
+            return 0.0
+    
+    def _get_memory_mb(self):
+        """Obtient l'utilisation mémoire en MB"""
+        try:
+            memory = self.process.memory_info().rss / 1024 / 1024
+            
+            # Si on monitor les enfants (multi-processus), ajouter leur mémoire
+            if self.monitor_children:
+                try:
+                    children = self.process.children(recursive=True)
+                    for child in children:
+                        try:
+                            child_memory = child.memory_info().rss / 1024 / 1024
+                            memory += child_memory
+                        except (psutil.NoSuchProcess, psutil.AccessDenied):
+                            pass
+                except (psutil.NoSuchProcess, psutil.AccessDenied):
+                    pass
+            
+            return memory
+        except Exception:
+            return 0.0
     
     def sample(self):
         """Prend un échantillon de performance"""
@@ -34,8 +115,8 @@ class PerformanceMonitor:
             return
         
         elapsed = time.time() - self.start_time
-        cpu_percent = self.process.cpu_percent()
-        memory_mb = self.process.memory_info().rss / 1024 / 1024
+        cpu_percent = self._get_cpu_percent()
+        memory_mb = self._get_memory_mb()
         
         self.timestamps.append(elapsed)
         self.cpu_samples.append(cpu_percent)
@@ -43,18 +124,25 @@ class PerformanceMonitor:
     
     def stop(self):
         """Arrête le monitoring"""
+        self._stop_monitoring = True
+        if self._monitoring_thread and self._monitoring_thread.is_alive():
+            self._monitoring_thread.join(timeout=1.0)
         self.sample()
     
     def get_stats(self):
         """Retourne les statistiques"""
+        # Filtrer les valeurs invalides
+        valid_cpu = [c for c in self.cpu_samples if c >= 0]
+        valid_memory = [m for m in self.memory_samples if m >= 0]
+        
         return {
             'timestamps': self.timestamps,
             'cpu': self.cpu_samples,
             'memory': self.memory_samples,
-            'avg_cpu': np.mean(self.cpu_samples) if self.cpu_samples else 0,
-            'max_cpu': np.max(self.cpu_samples) if self.cpu_samples else 0,
-            'avg_memory': np.mean(self.memory_samples) if self.memory_samples else 0,
-            'max_memory': np.max(self.memory_samples) if self.memory_samples else 0
+            'avg_cpu': np.mean(valid_cpu) if valid_cpu else 0,
+            'max_cpu': np.max(valid_cpu) if valid_cpu else 0,
+            'avg_memory': np.mean(valid_memory) if valid_memory else 0,
+            'max_memory': np.max(valid_memory) if valid_memory else 0
         }
 
 
@@ -204,7 +292,8 @@ def run_comparison(matrix_size=1000, num_threads=4, progress_callback: Callable 
     if progress_callback:
         progress_callback(55, 100, "Démarrage calcul MULTI-PROCESSUS (parallèle)...")
     
-    monitor_multi = PerformanceMonitor()
+    # Monitor avec enfants pour capturer tous les processus
+    monitor_multi = PerformanceMonitor(monitor_children=True)
     monitor_multi.start()
     
     def multi_progress(current, total, desc):

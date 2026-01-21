@@ -4,6 +4,30 @@
 # Ne pas quitter immédiatement en cas d'erreur pour permettre la gestion d'erreurs
 set +e
 
+# Fonction pour vérifier si l'environnement virtuel est activé
+is_venv_activated() {
+    [ -n "$VIRTUAL_ENV" ]
+}
+
+# Fonction pour afficher un message d'avertissement si venv n'est pas activé
+check_venv_activated() {
+    if ! is_venv_activated; then
+        echo ""
+        echo "⚠️  ATTENTION: L'environnement virtuel n'est pas activé dans ce shell!"
+        echo "   Les modules Python ne seront pas disponibles."
+        echo ""
+        echo "   Pour activer l'environnement virtuel:"
+        echo -e "     \033[0;32msource venv/bin/activate\033[0m"
+        echo ""
+        echo "   Ou utilisez les scripts qui l'activent automatiquement:"
+        echo "     ./run_terminal.sh"
+        echo "     ./run_server.sh"
+        echo ""
+        return 1
+    fi
+    return 0
+}
+
 echo "🚀 Configuration du projet Système Avancé"
 echo "=========================================="
 echo ""
@@ -76,8 +100,30 @@ make
 echo ""
 echo "✅ Configuration terminée!"
 echo ""
-echo "Pour utiliser le projet:"
-echo "  1. Activez l'environnement virtuel: source venv/bin/activate"
-echo "  2. Lancez le terminal: python3 python/terminal.py"
-echo "  3. Ou utilisez les scripts: ./run_terminal.sh ou ./run_server.sh"
+echo "═══════════════════════════════════════════════════════"
+echo "📋 Instructions d'utilisation:"
+echo "═══════════════════════════════════════════════════════"
+echo ""
+echo "⚠️  IMPORTANT: Vous devez activer l'environnement virtuel avant d'utiliser le projet!"
+echo ""
+echo "Méthode recommandée (automatique):"
+echo "  Utilisez les scripts qui activent automatiquement l'environnement virtuel:"
+echo ""
+echo -e "  \033[0;32m./run_terminal.sh\033[0m          # Terminal interactif Python"
+echo -e "  \033[0;32m./run_terminal_c.sh\033[0m        # Terminal avec calculatrice C"
+echo -e "  \033[0;32m./run_server.sh\033[0m            # Serveur web"
+echo ""
+echo "Méthode manuelle:"
+echo "  1. Activer l'environnement virtuel:"
+echo -e "     \033[0;32msource venv/bin/activate\033[0m"
+echo ""
+echo "  2. Vous devriez voir \033[0;32m(venv)\033[0m dans votre prompt"
+echo ""
+echo "  3. Ensuite vous pouvez exécuter:"
+echo "     python3 python/terminal.py"
+echo "     python3 python/terminal_c.py"
+echo "     python3 test_quick.py"
+echo ""
+echo "💡 Astuce: Les scripts run_*.sh activent automatiquement l'environnement virtuel"
+echo "   pour vous, donc vous n'avez pas besoin de l'activer manuellement!"
 echo ""

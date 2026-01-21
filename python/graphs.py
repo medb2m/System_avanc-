@@ -98,12 +98,38 @@ def generate_cpu_usage_graph(results, execution_id):
         if isinstance(mono_cpu, np.ndarray):
             mono_cpu = mono_cpu.tolist()
         
-        ax1.plot(mono_timestamps, mono_cpu, 
-                color='#FF6B6B', linewidth=2, label='CPU Usage')
-        ax1.fill_between(mono_timestamps, mono_cpu, 
-                         alpha=0.3, color='#FF6B6B')
-        max_cpu = max(mono_cpu) if mono_cpu else 100
-        ax1.set_ylim(0, max_cpu * 1.1)
+        # Filtrer les valeurs invalides et normaliser les timestamps
+        valid_data = [(t, c) for t, c in zip(mono_timestamps, mono_cpu) 
+                     if isinstance(t, (int, float)) and isinstance(c, (int, float)) and c >= 0]
+        
+        if valid_data:
+            timestamps, cpu_values = zip(*valid_data)
+            timestamps = list(timestamps)
+            cpu_values = list(cpu_values)
+            # Normaliser les timestamps pour commencer à 0
+            if timestamps:
+                min_time = min(timestamps)
+                timestamps = [t - min_time for t in timestamps]
+            
+            ax1.plot(timestamps, cpu_values, 
+                    color='#FF6B6B', linewidth=2, label='CPU Usage', marker='o', markersize=3)
+            ax1.fill_between(timestamps, cpu_values, 
+                             alpha=0.3, color='#FF6B6B')
+            
+            # Ajuster les limites Y avec une marge
+            max_cpu = max(cpu_values) if cpu_values else 100
+            min_cpu = min(cpu_values) if cpu_values else 0
+            y_margin = (max_cpu - min_cpu) * 0.1 if max_cpu > min_cpu else max_cpu * 0.1
+            ax1.set_ylim(max(0, min_cpu - y_margin), max_cpu + y_margin)
+            
+            # Ajouter statistiques
+            avg_cpu = np.mean(cpu_values)
+            ax1.axhline(y=avg_cpu, color='red', linestyle='--', alpha=0.5, 
+                       label=f'Moyenne: {avg_cpu:.1f}%')
+        else:
+            ax1.text(0.5, 0.5, 'Données CPU invalides', 
+                    ha='center', va='center', transform=ax1.transAxes, fontsize=12)
+            ax1.set_ylim(0, 100)
     else:
         ax1.text(0.5, 0.5, 'Données CPU non disponibles', 
                 ha='center', va='center', transform=ax1.transAxes, fontsize=12)
@@ -126,12 +152,38 @@ def generate_cpu_usage_graph(results, execution_id):
         if isinstance(multi_cpu, np.ndarray):
             multi_cpu = multi_cpu.tolist()
         
-        ax2.plot(multi_timestamps, multi_cpu, 
-                color='#4ECDC4', linewidth=2, label='CPU Usage')
-        ax2.fill_between(multi_timestamps, multi_cpu, 
-                         alpha=0.3, color='#4ECDC4')
-        max_cpu = max(multi_cpu) if multi_cpu else 100
-        ax2.set_ylim(0, max_cpu * 1.1)
+        # Filtrer les valeurs invalides et normaliser les timestamps
+        valid_data = [(t, c) for t, c in zip(multi_timestamps, multi_cpu) 
+                     if isinstance(t, (int, float)) and isinstance(c, (int, float)) and c >= 0]
+        
+        if valid_data:
+            timestamps, cpu_values = zip(*valid_data)
+            timestamps = list(timestamps)
+            cpu_values = list(cpu_values)
+            # Normaliser les timestamps pour commencer à 0
+            if timestamps:
+                min_time = min(timestamps)
+                timestamps = [t - min_time for t in timestamps]
+            
+            ax2.plot(timestamps, cpu_values, 
+                    color='#4ECDC4', linewidth=2, label='CPU Usage', marker='o', markersize=3)
+            ax2.fill_between(timestamps, cpu_values, 
+                             alpha=0.3, color='#4ECDC4')
+            
+            # Ajuster les limites Y avec une marge
+            max_cpu = max(cpu_values) if cpu_values else 100
+            min_cpu = min(cpu_values) if cpu_values else 0
+            y_margin = (max_cpu - min_cpu) * 0.1 if max_cpu > min_cpu else max_cpu * 0.1
+            ax2.set_ylim(max(0, min_cpu - y_margin), max_cpu + y_margin)
+            
+            # Ajouter statistiques
+            avg_cpu = np.mean(cpu_values)
+            ax2.axhline(y=avg_cpu, color='red', linestyle='--', alpha=0.5, 
+                       label=f'Moyenne: {avg_cpu:.1f}%')
+        else:
+            ax2.text(0.5, 0.5, 'Données CPU invalides', 
+                    ha='center', va='center', transform=ax2.transAxes, fontsize=12)
+            ax2.set_ylim(0, 100)
     else:
         ax2.text(0.5, 0.5, 'Données CPU non disponibles', 
                 ha='center', va='center', transform=ax2.transAxes, fontsize=12)
@@ -168,13 +220,42 @@ def generate_memory_usage_graph(results, execution_id):
         if isinstance(mono_memory, np.ndarray):
             mono_memory = mono_memory.tolist()
         
-        ax1.plot(mono_timestamps, mono_memory, 
-                color='#FF6B6B', linewidth=2, label='Mémoire')
-        ax1.fill_between(mono_timestamps, mono_memory, 
-                         alpha=0.3, color='#FF6B6B')
+        # Filtrer les valeurs invalides et normaliser les timestamps
+        valid_data = [(t, m) for t, m in zip(mono_timestamps, mono_memory) 
+                     if isinstance(t, (int, float)) and isinstance(m, (int, float)) and m >= 0]
+        
+        if valid_data:
+            timestamps, memory_values = zip(*valid_data)
+            timestamps = list(timestamps)
+            memory_values = list(memory_values)
+            # Normaliser les timestamps pour commencer à 0
+            if timestamps:
+                min_time = min(timestamps)
+                timestamps = [t - min_time for t in timestamps]
+            
+            ax1.plot(timestamps, memory_values, 
+                    color='#FF6B6B', linewidth=2, label='Mémoire', marker='o', markersize=3)
+            ax1.fill_between(timestamps, memory_values, 
+                             alpha=0.3, color='#FF6B6B')
+            
+            # Ajuster les limites Y avec une marge
+            max_mem = max(memory_values) if memory_values else 1000
+            min_mem = min(memory_values) if memory_values else 0
+            y_margin = (max_mem - min_mem) * 0.1 if max_mem > min_mem else max_mem * 0.1
+            ax1.set_ylim(max(0, min_mem - y_margin), max_mem + y_margin)
+            
+            # Ajouter statistiques
+            avg_mem = np.mean(memory_values)
+            ax1.axhline(y=avg_mem, color='red', linestyle='--', alpha=0.5, 
+                       label=f'Moyenne: {avg_mem:.1f} MB')
+        else:
+            ax1.text(0.5, 0.5, 'Données mémoire invalides', 
+                    ha='center', va='center', transform=ax1.transAxes, fontsize=12)
+            ax1.set_ylim(0, 1000)
     else:
         ax1.text(0.5, 0.5, 'Données mémoire non disponibles', 
                 ha='center', va='center', transform=ax1.transAxes, fontsize=12)
+        ax1.set_ylim(0, 1000)
     
     ax1.set_ylabel('Mémoire (MB)', fontsize=11)
     ax1.set_title('MONO-thread - Utilisation mémoire', fontsize=12, fontweight='bold')
@@ -193,13 +274,42 @@ def generate_memory_usage_graph(results, execution_id):
         if isinstance(multi_memory, np.ndarray):
             multi_memory = multi_memory.tolist()
         
-        ax2.plot(multi_timestamps, multi_memory, 
-                color='#4ECDC4', linewidth=2, label='Mémoire')
-        ax2.fill_between(multi_timestamps, multi_memory, 
-                         alpha=0.3, color='#4ECDC4')
+        # Filtrer les valeurs invalides et normaliser les timestamps
+        valid_data = [(t, m) for t, m in zip(multi_timestamps, multi_memory) 
+                     if isinstance(t, (int, float)) and isinstance(m, (int, float)) and m >= 0]
+        
+        if valid_data:
+            timestamps, memory_values = zip(*valid_data)
+            timestamps = list(timestamps)
+            memory_values = list(memory_values)
+            # Normaliser les timestamps pour commencer à 0
+            if timestamps:
+                min_time = min(timestamps)
+                timestamps = [t - min_time for t in timestamps]
+            
+            ax2.plot(timestamps, memory_values, 
+                    color='#4ECDC4', linewidth=2, label='Mémoire', marker='o', markersize=3)
+            ax2.fill_between(timestamps, memory_values, 
+                             alpha=0.3, color='#4ECDC4')
+            
+            # Ajuster les limites Y avec une marge
+            max_mem = max(memory_values) if memory_values else 1000
+            min_mem = min(memory_values) if memory_values else 0
+            y_margin = (max_mem - min_mem) * 0.1 if max_mem > min_mem else max_mem * 0.1
+            ax2.set_ylim(max(0, min_mem - y_margin), max_mem + y_margin)
+            
+            # Ajouter statistiques
+            avg_mem = np.mean(memory_values)
+            ax2.axhline(y=avg_mem, color='red', linestyle='--', alpha=0.5, 
+                       label=f'Moyenne: {avg_mem:.1f} MB')
+        else:
+            ax2.text(0.5, 0.5, 'Données mémoire invalides', 
+                    ha='center', va='center', transform=ax2.transAxes, fontsize=12)
+            ax2.set_ylim(0, 1000)
     else:
         ax2.text(0.5, 0.5, 'Données mémoire non disponibles', 
                 ha='center', va='center', transform=ax2.transAxes, fontsize=12)
+        ax2.set_ylim(0, 1000)
     
     ax2.set_ylabel('Mémoire (MB)', fontsize=11)
     ax2.set_xlabel('Temps (secondes)', fontsize=11)

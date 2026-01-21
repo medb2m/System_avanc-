@@ -3,6 +3,11 @@
 
 cd "$(dirname "$0")"
 
+# Activer l'environnement virtuel si il existe
+if [ -d "venv" ]; then
+    source venv/bin/activate
+fi
+
 echo "Compilation du serveur..."
 make
 
