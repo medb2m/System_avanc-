@@ -288,5 +288,68 @@ class StatisticsComplexityAnalyzer:
         }
 
 
+class FileProcessingComplexityAnalyzer:
+    """Analyseur spécialisé pour le traitement de fichiers"""
+    
+    @staticmethod
+    def analyze_mono(num_files: int, avg_file_size_kb: float = 50) -> Dict[str, Any]:
+        """
+        Analyse la complexité du traitement de fichiers mono-thread
+        
+        Complexité: O(F × L) où F = fichiers, L = lignes moyennes par fichier
+        """
+        # Estimation basée sur lecture + parsing + calculs
+        # ~0.001s par fichier de 50KB (lecture séquentielle)
+        time_per_file_s = (avg_file_size_kb / 50) * 0.001
+        estimated_time = num_files * time_per_file_s
+        
+        # Estimation du nombre de lignes
+        lines_per_file = int(avg_file_size_kb * 1024 / 80)  # ~80 chars par ligne
+        total_operations = num_files * lines_per_file * 10  # ~10 ops par ligne
+        
+        return {
+            'complexity': 'O(F × L)',
+            'num_files': num_files,
+            'avg_file_size_kb': avg_file_size_kb,
+            'operations': total_operations,
+            'estimated_time_seconds': estimated_time,
+            'description': f'Traitement séquentiel de {num_files} fichiers (~{avg_file_size_kb:.1f} KB chacun)'
+        }
+    
+    @staticmethod
+    def analyze_multi(num_files: int, num_threads: int, avg_file_size_kb: float = 50) -> Dict[str, Any]:
+        """
+        Analyse la complexité du traitement de fichiers multi-thread
+        
+        Complexité: O((F × L)/p) où p = threads
+        Parallélisme embarrassant - excellente scalabilité
+        """
+        # Temps mono
+        time_per_file_s = (avg_file_size_kb / 50) * 0.001
+        total_mono_time = num_files * time_per_file_s
+        
+        # Limiter threads au nombre de fichiers
+        effective_threads = min(num_threads, num_files)
+        
+        # File processing est embarrassingly parallel - très bonne efficacité (90-95%)
+        efficiency = 0.92
+        
+        estimated_time = (total_mono_time / effective_threads) / efficiency
+        
+        lines_per_file = int(avg_file_size_kb * 1024 / 80)
+        operations_per_thread = (num_files * lines_per_file * 10) // effective_threads
+        
+        return {
+            'complexity': f'O((F × L)/p) où p={effective_threads}',
+            'num_files': num_files,
+            'avg_file_size_kb': avg_file_size_kb,
+            'operations_per_thread': operations_per_thread,
+            'estimated_time_seconds': estimated_time,
+            'speedup_theoretical': effective_threads * efficiency,
+            'description': f'{num_files} fichiers répartis sur {effective_threads} threads',
+            'note': 'Parallélisme embarrassant - excellente scalabilité'
+        }
+
+
 # Instance globale
 analyzer = ComplexityAnalyzer()

@@ -10,10 +10,13 @@ TARGET_MONTE_HYBRID = monte_carlo_hybrid
 TARGET_STATS_MONO = statistics_mono
 TARGET_STATS_MULTI = statistics_multi
 TARGET_STATS_HYBRID = statistics_hybrid
+TARGET_FILE_MONO = file_processing_mono
+TARGET_FILE_MULTI = file_processing_multi
 
 ALL_TARGETS = $(TARGET_MONO) $(TARGET_MULTI) $(TARGET_HYBRID) \
               $(TARGET_MONTE_MONO) $(TARGET_MONTE_MULTI) $(TARGET_MONTE_HYBRID) \
-              $(TARGET_STATS_MONO) $(TARGET_STATS_MULTI) $(TARGET_STATS_HYBRID)
+              $(TARGET_STATS_MONO) $(TARGET_STATS_MULTI) $(TARGET_STATS_HYBRID) \
+              $(TARGET_FILE_MONO) $(TARGET_FILE_MULTI)
 
 .PHONY: all clean
 
@@ -54,6 +57,14 @@ $(TARGET_MONTE_HYBRID): monte_carlo_hybrid.c
 $(TARGET_STATS_HYBRID): statistics_hybrid.c
 	$(CC) $(CFLAGS) -o $(TARGET_STATS_HYBRID) statistics_hybrid.c -lm
 	@echo "✓ $(TARGET_STATS_HYBRID) compilé"
+
+$(TARGET_FILE_MONO): file_processing_mono.c
+	$(CC) $(CFLAGS) -o $(TARGET_FILE_MONO) file_processing_mono.c
+	@echo "✓ $(TARGET_FILE_MONO) compilé"
+
+$(TARGET_FILE_MULTI): file_processing_multi.c
+	$(CC) $(CFLAGS) -o $(TARGET_FILE_MULTI) file_processing_multi.c
+	@echo "✓ $(TARGET_FILE_MULTI) compilé"
 
 clean:
 	rm -f $(ALL_TARGETS)

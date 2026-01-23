@@ -474,12 +474,13 @@ class InteractiveTerminal:
             
             elif choice == "2":  # Monte Carlo
                 try:
-                    iterations = int(input("Nombre d'itérations (défaut: 10000000): ") or "10000000")
-                    num_processes = int(input("Nombre de processus (défaut: 4): ") or "4")
+                    num_cores = mp.cpu_count()
                     
-                    max_processes = mp.cpu_count()
-                    if num_processes > max_processes:
-                        num_processes = max_processes
+                    iterations = int(input("Nombre d'itérations (défaut: 10000000): ") or "10000000")
+                    num_processes = int(input(f"Nombre de processus (défaut: {num_cores}): ") or str(num_cores))
+                    
+                    if num_processes > num_cores:
+                        console.print(f"[yellow]⚠️  {num_processes} processus > {num_cores} cœurs disponibles[/yellow]")
                     
                     console.print("\n")
                     results, complexity_info = self.run_task_with_complexity(
@@ -503,12 +504,13 @@ class InteractiveTerminal:
             
             elif choice == "3":  # Statistiques
                 try:
-                    array_size = int(input("Taille du tableau (défaut: 1000000): ") or "1000000")
-                    num_processes = int(input("Nombre de processus (défaut: 4): ") or "4")
+                    num_cores = mp.cpu_count()
                     
-                    max_processes = mp.cpu_count()
-                    if num_processes > max_processes:
-                        num_processes = max_processes
+                    array_size = int(input("Taille du tableau (défaut: 10000000): ") or "10000000")
+                    num_processes = int(input(f"Nombre de processus (défaut: {num_cores}): ") or str(num_cores))
+                    
+                    if num_processes > num_cores:
+                        console.print(f"[yellow]⚠️  {num_processes} processus > {num_cores} cœurs disponibles[/yellow]")
                     
                     console.print("\n")
                     results, complexity_info = self.run_task_with_complexity(

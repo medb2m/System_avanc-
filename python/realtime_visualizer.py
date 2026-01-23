@@ -89,6 +89,8 @@ class ThreadVisualizer:
     
     def update_thread_state(self, thread_id: int, progress: float, status: str = "running", work: str = ""):
         """Met à jour l'état d'un thread"""
+        # Limiter le progress entre 0 et 100
+        progress = max(0, min(100, progress))
         self.thread_states[thread_id] = {
             'progress': progress,
             'status': status,
@@ -288,6 +290,8 @@ class ThreadVisualizer:
                         # Description avec info détaillée et état réel
                         # Utiliser le CPU réel si disponible, sinon utiliser l'estimation basée sur le processus
                         display_cpu = thread_cpu if thread_cpu > 10 else (process_cpu / threads_per_process)
+                        # Limiter à 100% max pour éviter les valeurs aberrantes
+                        display_cpu = min(100.0, display_cpu)
                         work_desc = f"P{process_idx+1}T{thread_num+1}: CPU: {display_cpu:.1f}% | Mem: {process_memory/threads_per_process:.1f}MB"
                         if status == "running" and display_cpu > 50:
                             work_desc += " [ACTIF]"
@@ -321,11 +325,13 @@ class ThreadVisualizer:
                             progress = min(100, cpu_percent) if cpu_percent > 0 else 0
                             status = "running" if cpu_percent > 10 else "idle"
                             
+                            # Limiter le CPU affiché à 100% max
+                            display_cpu = min(100.0, cpu_percent)
                             self.update_thread_state(
                                 i,
                                 progress,
                                 status,
-                                f"CPU: {cpu_percent:.1f}% | Mem: {memory_mb:.1f}MB"
+                                f"CPU: {display_cpu:.1f}% | Mem: {memory_mb:.1f}MB"
                             )
                         except (psutil.NoSuchProcess, psutil.AccessDenied):
                             self.update_thread_state(

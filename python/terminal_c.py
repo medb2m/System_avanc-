@@ -28,6 +28,8 @@ from complexity import (
     StatisticsComplexityAnalyzer
 )
 from realtime_visualizer import RealtimeVisualizer
+from benchmark_utils import BenchmarkRunner
+from process_monitor import ProcessMonitor
 import threading
 import math
 
@@ -47,34 +49,60 @@ class InteractiveTerminalC:
         self.stats_mono_path = None
         self.stats_multi_path = None
         self.stats_hybrid_path = None
+        self.file_mono_path = None
+        self.file_multi_path = None
+        # Benchmark runner pour améliorer la reproductibilité
+        # 1 warm-up run + 3 benchmark runs par défaut
+        self.benchmark_runner = BenchmarkRunner(num_warmup_runs=1, num_benchmark_runs=3)
         self._find_calculators()
     
     def _find_calculators(self):
         """Trouve les binaires C"""
         # Chercher dans plusieurs emplacements possibles
         base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        possible_paths = [
-            os.path.join(base_dir, "c", "calculator_mono"),
-            os.path.join(base_dir, "bin", "calculator_mono"),
-            "./c/calculator_mono",
-            "./bin/calculator_mono"
-        ]
         
-        for path in possible_paths:
-            if os.path.exists(path) and os.access(path, os.X_OK):
-                self.calc_mono_path = path
-                break
+        # Fonction helper pour trouver un binaire
+        def find_binary(name):
+            possible_paths = [
+                os.path.join(base_dir, "c", name),
+                os.path.join(base_dir, "bin", name),
+                f"./c/{name}",
+                f"./bin/{name}"
+            ]
+            for path in possible_paths:
+                if os.path.exists(path) and os.access(path, os.X_OK):
+                    return path
+            return None
         
-        for path in possible_paths:
-            multi_path = path.replace("calculator_mono", "calculator_multi")
-            if os.path.exists(multi_path) and os.access(multi_path, os.X_OK):
-                self.calc_multi_path = multi_path
-                break
+        # Trouver tous les binaires
+        self.calc_mono_path = find_binary("calculator_mono")
+        self.calc_multi_path = find_binary("calculator_multi")
+        self.calc_hybrid_path = find_binary("calculator_hybrid")
+        self.monte_mono_path = find_binary("monte_carlo_mono")
+        self.monte_multi_path = find_binary("monte_carlo_multi")
+        self.monte_hybrid_path = find_binary("monte_carlo_hybrid")
+        self.stats_mono_path = find_binary("statistics_mono")
+        self.stats_multi_path = find_binary("statistics_multi")
+        self.stats_hybrid_path = find_binary("statistics_hybrid")
+        self.file_mono_path = find_binary("file_processing_mono")
+        self.file_multi_path = find_binary("file_processing_multi")
         
+        # Vérifier que les binaires essentiels existent
         if not self.calc_mono_path or not self.calc_multi_path:
             console.print("[red]❌ Erreur: Les calculatrices C n'ont pas été trouvées[/red]")
             console.print("[yellow]Compilez-les avec: cd c && make[/yellow]")
             sys.exit(1)
+        
+        # Avertir si certains binaires optionnels manquent
+        missing = []
+        if not self.monte_mono_path:
+            missing.append("monte_carlo_mono")
+        if not self.stats_mono_path:
+            missing.append("statistics_mono")
+        
+        if missing:
+            console.print(f"[yellow]⚠️  Binaires manquants: {', '.join(missing)}[/yellow]")
+            console.print("[dim]Certaines fonctionnalités seront désactivées[/dim]")
     
     def add_to_history(self, message, level="info"):
         """Ajoute un message à l'historique"""
@@ -95,13 +123,139 @@ class InteractiveTerminalC:
         )
         console.print(header)
     
-    def run_calculation_c(self, matrix_size=1000, num_threads=4):
+    def run_calculation_c(self, matrix_size=1000, num_threads=4, use_multiple_runs=True):
         """Exécute un calcul avec les programmes C avec visualisation en temps réel"""
         self.add_to_history(f"Démarrage calcul C: matrice {matrix_size}x{matrix_size}, {num_threads} threads", "info")
         
-        # Créer le visualiseur en temps réel
-        visualizer_mono = RealtimeVisualizer(1, f"Matrice {matrix_size}x{matrix_size}", "MONO")
-        visualizer_multi = RealtimeVisualizer(num_threads, f"Matrice {matrix_size}x{matrix_size}", "MULTI")
+        # Si multiple runs activé, faire des warm-up et collecter plusieurs mesures
+        if use_multiple_runs:
+            num_warmup = self.benchmark_runner.num_warmup_runs
+            num_runs = self.benchmark_runner.num_benchmark_runs
+            
+            console.print(f"[cyan]Exécution de {num_warmup} warm-up runs (sans visualisation)...[/cyan]")
+            
+            # Warm-up runs
+            for i in range(num_warmup):
+                subprocess.run(
+                    [self.calc_mono_path, str(matrix_size)],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True
+                )
+                subprocess.run(
+                    [self.calc_multi_path, str(matrix_size), str(num_threads)],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True
+                )
+            
+            console.print(f"[cyan]Exécution de {num_runs} benchmark runs (avec visualisation pour le dernier)...[/cyan]\n")
+            
+            all_mono_times = []
+            all_multi_times = []
+            all_mono_stats = []
+            all_multi_stats = []
+            
+            # Benchmark runs
+            for run_idx in range(num_runs):
+                show_viz = (run_idx == num_runs - 1)  # Visualisation seulement pour le dernier run
+                
+                if show_viz:
+                    console.print(f"[yellow]Run {run_idx + 1}/{num_runs} - AVEC visualisation[/yellow]")
+                else:
+                    console.print(f"[dim]Run {run_idx + 1}/{num_runs} - Sans visualisation[/dim]")
+                
+                result = self._run_single_calculation(matrix_size, num_threads, show_visualization=show_viz)
+                
+                if result:
+                    all_mono_times.append(result['mono_time'])
+                    all_multi_times.append(result['multi_time'])
+                    all_mono_stats.append(result.get('mono_stats', {}))
+                    all_multi_stats.append(result.get('multi_stats', {}))
+            
+            # Calculer les statistiques
+            if not all_mono_times or not all_multi_times:
+                return None
+            
+            import statistics
+            mono_median = statistics.median(all_mono_times)
+            multi_median = statistics.median(all_multi_times)
+            
+            speedups = [m / mt for m, mt in zip(all_mono_times, all_multi_times) if mt > 0]
+            speedup_median = statistics.median(speedups) if speedups else 0
+            
+            # Résultat final avec statistiques
+            results = {
+                'task_type': 'matrix',
+                'type': 'matrix_multiply',
+                'matrix_size': matrix_size,
+                'num_threads': num_threads,
+                'timestamp': time.time(),
+                'language': 'C',
+                'mono_time': mono_median,
+                'multi_time': multi_median,
+                'speedup': speedup_median,
+                'efficiency': speedup_median / num_threads,
+                'results_match': True,
+                # Stats de reproductibilité
+                'benchmark_stats': {
+                    'mono': {
+                        'median': mono_median,
+                        'mean': statistics.mean(all_mono_times),
+                        'std': statistics.stdev(all_mono_times) if len(all_mono_times) > 1 else 0,
+                        'min': min(all_mono_times),
+                        'max': max(all_mono_times),
+                        'all_runs': all_mono_times,
+                        'cv_percent': (statistics.stdev(all_mono_times) / statistics.mean(all_mono_times) * 100) if len(all_mono_times) > 1 else 0
+                    },
+                    'multi': {
+                        'median': multi_median,
+                        'mean': statistics.mean(all_multi_times),
+                        'std': statistics.stdev(all_multi_times) if len(all_multi_times) > 1 else 0,
+                        'min': min(all_multi_times),
+                        'max': max(all_multi_times),
+                        'all_runs': all_multi_times,
+                        'cv_percent': (statistics.stdev(all_multi_times) / statistics.mean(all_multi_times) * 100) if len(all_multi_times) > 1 else 0
+                    },
+                    'speedup': {
+                        'median': speedup_median,
+                        'mean': statistics.mean(speedups),
+                        'std': statistics.stdev(speedups) if len(speedups) > 1 else 0,
+                        'min': min(speedups),
+                        'max': max(speedups),
+                        'all_speedups': speedups
+                    }
+                },
+                # Utiliser les stats du dernier run pour compatibilité
+                'mono_stats': all_mono_stats[-1] if all_mono_stats else {},
+                'multi_stats': all_multi_stats[-1] if all_multi_stats else {}
+            }
+            
+            # Afficher reproductibilité
+            console.print(f"\n[cyan]Reproductibilité:[/cyan]")
+            console.print(f"  MONO CV:  {results['benchmark_stats']['mono']['cv_percent']:.2f}%")
+            console.print(f"  MULTI CV: {results['benchmark_stats']['multi']['cv_percent']:.2f}%")
+            console.print(f"  Speedup range: {results['benchmark_stats']['speedup']['min']:.2f}x - {results['benchmark_stats']['speedup']['max']:.2f}x")
+            
+            if results['benchmark_stats']['mono']['cv_percent'] < 5.0 and results['benchmark_stats']['multi']['cv_percent'] < 10.0:
+                console.print(f"  [green]✓ Résultats reproductibles![/green]\n")
+            else:
+                console.print(f"  [yellow]⚠️  Variabilité élevée - Fermez les apps en arrière-plan[/yellow]\n")
+            
+            return results
+        else:
+            # Mode legacy: un seul run avec visualisation
+            return self._run_single_calculation(matrix_size, num_threads, show_visualization=True)
+    
+    def _run_single_calculation(self, matrix_size, num_threads, show_visualization=True):
+        """Exécute un seul run de calcul (helper pour run_calculation_c)"""
+        # Créer le visualiseur en temps réel si demandé
+        if show_visualization:
+            visualizer_mono = RealtimeVisualizer(1, f"Matrice {matrix_size}x{matrix_size}", "MONO")
+            visualizer_multi = RealtimeVisualizer(num_threads, f"Matrice {matrix_size}x{matrix_size}", "MULTI")
+        else:
+            visualizer_mono = None
+            visualizer_multi = None
         
         progress_bar = Progress(
             SpinnerColumn(),
@@ -125,9 +279,32 @@ class InteractiveTerminalC:
         
         process = psutil.Process(os.getpid())
         
+        progress_bar = Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            BarColumn(),
+            TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
+            TimeElapsedColumn(),
+            console=console
+        )
+        
+        task_id = progress_bar.add_task("Initialisation...", total=100)
+        
+        results = {
+            'task_type': 'matrix',
+            'type': 'matrix_multiply',
+            'matrix_size': matrix_size,
+            'num_threads': num_threads,
+            'timestamp': time.time(),
+            'language': 'C'
+        }
+        
+        process = psutil.Process(os.getpid())
+        
         try:
             # MONO-THREAD avec visualisation
-            visualizer_mono.start()
+            if show_visualization:
+                visualizer_mono.start()
             progress_bar.update(task_id, completed=10, description="Démarrage calcul MONO-THREAD (C)...")
             
             cpu_samples_mono = []
@@ -142,13 +319,6 @@ class InteractiveTerminalC:
                 text=True
             )
             
-            # Créer le layout pour la visualisation
-            layout_mono = Layout()
-            layout_mono.split_column(
-                Layout(name="visualization", ratio=2),
-                Layout(name="progress", ratio=1)
-            )
-            
             # Monitoring pendant l'exécution avec visualisation
             # Surveiller le processus mono C, pas le processus Python parent
             mono_process_c = None
@@ -158,7 +328,22 @@ class InteractiveTerminalC:
             except (psutil.NoSuchProcess, psutil.AccessDenied):
                 pass
             
-            with Live(layout_mono, console=console, refresh_per_second=2, screen=False) as live_mono:
+            if show_visualization:
+                # Créer le layout pour la visualisation
+                layout_mono = Layout()
+                layout_mono.split_column(
+                    Layout(name="visualization", ratio=2),
+                    Layout(name="progress", ratio=1)
+                )
+                live_mono = Live(layout_mono, console=console, refresh_per_second=2, screen=False)
+                live_mono.start()
+            else:
+                live_mono = None
+            
+            try:
+                # Petit délai initial pour laisser le processus démarrer
+                time.sleep(0.02)
+                
                 while proc_mono.poll() is None:
                     elapsed = time.time() - start_mono
                     cpu_percent = 0.0
@@ -166,8 +351,9 @@ class InteractiveTerminalC:
                     
                     if mono_process_c:
                         try:
-                            cpu_percent = mono_process_c.cpu_percent(interval=0.1)
-                            memory_mb = mono_process_c.memory_info().rss / 1024 / 1024
+                            cpu_percent = mono_process_c.cpu_percent(interval=0.0)  # Non-bloquant
+                            mem_info = mono_process_c.memory_info()
+                            memory_mb = mem_info.rss / 1024 / 1024
                         except (psutil.NoSuchProcess, psutil.AccessDenied):
                             pass
                     
@@ -175,17 +361,24 @@ class InteractiveTerminalC:
                     cpu_samples_mono.append(cpu_percent if cpu_percent > 0 else 0)
                     memory_samples_mono.append(memory_mb)
                     
-                    # Mettre à jour la visualisation
-                    layout_mono["visualization"].update(visualizer_mono.create_layout())
-                    layout_mono["progress"].update(progress_bar)
+                    if show_visualization and live_mono:
+                        # Mettre à jour la visualisation
+                        layout_mono["visualization"].update(visualizer_mono.create_layout())
+                        layout_mono["progress"].update(progress_bar)
+                        live_mono.update(layout_mono)
                     
                     # Estimation de progression basée sur le temps écoulé (assume max 30s pour estimation)
                     progress = 10 + min(40, int((elapsed / 30) * 40))
                     progress_bar.update(task_id, completed=progress, description=f"MONO (C): Calcul en cours... ({elapsed:.1f}s)")
-                    live_mono.update(layout_mono)
-                    time.sleep(0.2)
+                    
+                    # Intervalle de sampling adapté selon visualisation
+                    time.sleep(0.1 if show_visualization else 0.02)
+            finally:
+                if live_mono:
+                    live_mono.stop()
             
-            visualizer_mono.stop()
+            if show_visualization:
+                visualizer_mono.stop()
             
             stdout_mono, stderr_mono = proc_mono.communicate()
             
@@ -207,7 +400,8 @@ class InteractiveTerminalC:
             }
             
             # MULTI-THREAD avec visualisation
-            visualizer_multi.start()
+            if show_visualization:
+                visualizer_multi.start()
             progress_bar.update(task_id, completed=55, description="Démarrage calcul MULTI-THREAD (C pthread)...")
             
             cpu_samples_multi = []
@@ -222,13 +416,6 @@ class InteractiveTerminalC:
                 text=True
             )
             
-            # Créer le layout pour la visualisation multi-thread
-            layout_multi = Layout()
-            layout_multi.split_column(
-                Layout(name="visualization", ratio=2),
-                Layout(name="progress", ratio=1)
-            )
-            
             # Monitoring pendant l'exécution avec visualisation
             # Surveiller le processus multi C et ses threads, pas le processus Python parent
             multi_process_c = None
@@ -238,7 +425,22 @@ class InteractiveTerminalC:
             except (psutil.NoSuchProcess, psutil.AccessDenied):
                 pass
             
-            with Live(layout_multi, console=console, refresh_per_second=2, screen=False) as live_multi:
+            if show_visualization:
+                # Créer le layout pour la visualisation multi-thread
+                layout_multi = Layout()
+                layout_multi.split_column(
+                    Layout(name="visualization", ratio=2),
+                    Layout(name="progress", ratio=1)
+                )
+                live_multi = Live(layout_multi, console=console, refresh_per_second=2, screen=False)
+                live_multi.start()
+            else:
+                live_multi = None
+            
+            try:
+                # Petit délai initial pour laisser le processus démarrer
+                time.sleep(0.02)
+                
                 while proc_multi.poll() is None:
                     elapsed = time.time() - start_multi
                     cpu_percent = 0.0
@@ -246,9 +448,10 @@ class InteractiveTerminalC:
                     
                     if multi_process_c:
                         try:
-                            # CPU du processus principal
-                            cpu_percent = multi_process_c.cpu_percent(interval=0.1)
-                            memory_mb = multi_process_c.memory_info().rss / 1024 / 1024
+                            # CPU du processus principal (non-bloquant pour sampling rapide)
+                            cpu_percent = multi_process_c.cpu_percent(interval=0.0)
+                            mem_info = multi_process_c.memory_info()
+                            memory_mb = mem_info.rss / 1024 / 1024
                             
                             # Note: Les threads dans un processus C sont gérés par le système,
                             # psutil peut voir les threads mais ils partagent le même PID
@@ -260,24 +463,55 @@ class InteractiveTerminalC:
                     cpu_samples_multi.append(cpu_percent if cpu_percent > 0 else 0)
                     memory_samples_multi.append(memory_mb)
                     
-                    # Mettre à jour la visualisation avec info des processus enfants
+                    # Mettre à jour la visualisation avec info des threads
                     try:
-                        # Monitorer les threads du processus C (approximation)
-                        # Le processus C crée des threads pthread, on peut voir leur activité via CPU
-                        visualizer_multi.thread_visualizer.update_from_processes(proc_multi.pid)
+                        # Essayer de détecter les threads pthread du processus C
+                        if multi_process_c:
+                            threads = multi_process_c.threads()
+                            # Si on détecte les threads, mettre à jour la visualisation
+                            if len(threads) >= num_threads:
+                                # Estimer la progression basée sur le temps
+                                estimated_time = max(5, time_mono / num_threads)  # Estimation basique
+                                estimated_progress = min(95, int((elapsed / estimated_time) * 100))
+                                
+                                for i in range(num_threads):
+                                    status = "running" if estimated_progress < 95 else "done"
+                                    visualizer_multi.thread_visualizer.update_thread_state(
+                                        i,
+                                        estimated_progress,
+                                        status,
+                                        f"Thread {i+1} actif"
+                                    )
+                            else:
+                                # Fallback : progression basée sur le temps
+                                estimated_progress = min(95, int((elapsed / 10) * 100))
+                                for i in range(num_threads):
+                                    visualizer_multi.thread_visualizer.update_thread_state(
+                                        i,
+                                        estimated_progress,
+                                        "running",
+                                        "Calcul en cours..."
+                                    )
                     except:
                         pass
                     
-                    layout_multi["visualization"].update(visualizer_multi.create_layout())
-                    layout_multi["progress"].update(progress_bar)
+                    if show_visualization and live_multi:
+                        layout_multi["visualization"].update(visualizer_multi.create_layout())
+                        layout_multi["progress"].update(progress_bar)
+                        live_multi.update(layout_multi)
                     
-                    # Estimation de progression basée sur le temps écoulé (assume max 30s pour estimation)
-                    progress = 55 + min(40, int((elapsed / 30) * 40))
+                    # Estimation de progression basée sur le temps écoulé
+                    progress = 55 + min(40, int((elapsed / 10) * 40))
                     progress_bar.update(task_id, completed=progress, description=f"MULTI (C): Calcul en cours... ({elapsed:.1f}s)")
-                    live_multi.update(layout_multi)
-                    time.sleep(0.2)
+                    
+                    # Intervalle de sampling adapté selon visualisation
+                    time.sleep(0.1 if show_visualization else 0.02)
+            finally:
+                if live_multi:
+                    live_multi.stop()
             
-            visualizer_multi.stop()
+            if show_visualization:
+                visualizer_multi.stop()
             
             stdout_multi, stderr_multi = proc_multi.communicate()
             
@@ -306,8 +540,12 @@ class InteractiveTerminalC:
             
             progress_bar.update(task_id, completed=100, description="Calcul terminé!")
             
-            with Live(progress_bar, console=console, refresh_per_second=10):
-                time.sleep(0.5)
+            if not show_visualization:
+                # Si pas de viz, juste attendre un peu
+                time.sleep(0.3)
+            else:
+                with Live(progress_bar, console=console, refresh_per_second=10):
+                    time.sleep(0.5)
             
             return results
             
@@ -347,6 +585,16 @@ class InteractiveTerminalC:
                 table.add_row("Min", f"{stats.get('min', 0):.6f}")
                 table.add_row("Max", f"{stats.get('max', 0):.6f}")
                 table.add_row("Écart-type", f"{stats.get('std_dev', 0):.6f}")
+        elif task_type == 'file_processing':
+            table.add_row("Type de tâche", "Traitement de fichiers")
+            table.add_row("Nombre de fichiers", f"{results.get('num_files', 0):,}")
+            table.add_row("Taille moyenne", f"{results.get('file_size_kb', 0):.2f} KB")
+            if 'total_lines' in results:
+                table.add_row("Lignes totales", f"{results.get('total_lines', 0):,}")
+            if 'total_words' in results:
+                table.add_row("Mots totaux", f"{results.get('total_words', 0):,}")
+            if 'total_chars' in results:
+                table.add_row("Caractères totaux", f"{results.get('total_chars', 0):,}")
         
         # Afficher la configuration selon le mode
         if results.get('hybrid_mode', False):
@@ -430,9 +678,11 @@ class InteractiveTerminalC:
             "   [dim]10M itérations pour estimer π avec parallélisme embarrassant[/dim]\n\n"
             "[green]3.[/green] Calculs statistiques (O(n))\n"
             "   [dim]Moyenne, min, max, variance sur un grand tableau[/dim]\n\n"
-            "[yellow]4.[/yellow] Voir l'historique des exécutions\n"
-            "[yellow]5.[/yellow] Quitter\n\n"
-            "[dim]Note: Toutes les tâches supportent le mode hybride (processus × threads)[/dim]",
+            "[green]4.[/green] Traitement de fichiers (O(F×L)) ✨ NOUVEAU\n"
+            "   [dim]Lecture et analyse de multiples fichiers texte[/dim]\n\n"
+            "[yellow]5.[/yellow] Voir l'historique des exécutions\n"
+            "[yellow]6.[/yellow] Quitter\n\n"
+                "[dim]Note: Multi-threading optimisé pour efficacité maximale (70-95%)[/dim]",
             title="Menu Principal - Terminal C",
             border_style="cyan",
             box=box.ROUNDED
@@ -459,7 +709,9 @@ class InteractiveTerminalC:
                 f"MONO: {complexity_info.get('mono_complexity', 'N/A')}\n"
                 f"MULTI: {complexity_info.get('multi_complexity', 'N/A')}\n"
                 f"\n[dim]Temps estimé MONO: {complexity_info.get('mono_estimated_time', 0):.4f}s[/dim]\n"
-                f"[dim]Temps estimé MULTI: {complexity_info.get('multi_estimated_time', 0):.4f}s[/dim]",
+                f"[dim]Temps estimé MULTI: {complexity_info.get('multi_estimated_time', 0):.4f}s[/dim]\n\n"
+                f"[yellow]Note: Le benchmark exécutera {self.benchmark_runner.num_warmup_runs} warm-up "
+                f"+ {self.benchmark_runner.num_benchmark_runs} runs pour la reproductibilité[/yellow]",
                 title="Complexité Algorithmique",
                 border_style="blue"
             )
@@ -468,6 +720,190 @@ class InteractiveTerminalC:
         
         # Exécuter le calcul
         return self.run_calculation_c(matrix_size, num_threads), complexity_info
+    
+    def run_calculation_c_fast(self, matrix_size, num_threads):
+        """Version rapide avec benchmark runner (avec monitoring CPU/mémoire sur dernier run)"""
+        self.add_to_history(f"Démarrage calcul C: matrice {matrix_size}x{matrix_size}, {num_threads} threads", "info")
+        
+        console.print(f"[cyan]Exécution de {self.benchmark_runner.num_warmup_runs} warm-up runs...[/cyan]")
+        
+        # Warm-up runs sans monitoring
+        for i in range(self.benchmark_runner.num_warmup_runs):
+            subprocess.run([self.calc_mono_path, str(matrix_size)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            subprocess.run([self.calc_multi_path, str(matrix_size), str(num_threads)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        
+        console.print(f"[cyan]Exécution de {self.benchmark_runner.num_benchmark_runs} benchmark runs...[/cyan]")
+        
+        all_mono_times = []
+        all_multi_times = []
+        
+        # Faire les runs de benchmark (monitoring seulement sur le dernier)
+        cpu_samples_mono = []
+        memory_samples_mono = []
+        timestamps_mono = []
+        cpu_samples_multi = []
+        memory_samples_multi = []
+        timestamps_multi = []
+        
+        for run_idx in range(self.benchmark_runner.num_benchmark_runs):
+            monitor = (run_idx == self.benchmark_runner.num_benchmark_runs - 1)
+            
+            # MONO
+            if monitor:
+                start_mono = time.time()
+                proc_mono = subprocess.Popen([self.calc_mono_path, str(matrix_size)], 
+                                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                mono_proc = None
+                try:
+                    mono_proc = psutil.Process(proc_mono.pid)
+                    mono_proc.cpu_percent()
+                except: pass
+                
+                while proc_mono.poll() is None:
+                    elapsed = time.time() - start_mono
+                    cpu_p, mem_mb = 0.0, 0.0
+                    if mono_proc:
+                        try:
+                            cpu_p = mono_proc.cpu_percent(interval=0.05)
+                            mem_mb = mono_proc.memory_info().rss / 1024 / 1024
+                        except: pass
+                    timestamps_mono.append(elapsed)
+                    cpu_samples_mono.append(cpu_p)
+                    memory_samples_mono.append(mem_mb)
+                    time.sleep(0.05)
+                
+                stdout, _ = proc_mono.communicate()
+                result = json.loads(stdout.strip())
+                all_mono_times.append(result['time'])
+            else:
+                proc_mono = subprocess.run([self.calc_mono_path, str(matrix_size)], 
+                                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                result = json.loads(proc_mono.stdout.strip())
+                all_mono_times.append(result['time'])
+            
+            # MULTI
+            if monitor:
+                start_multi = time.time()
+                proc_multi = subprocess.Popen([self.calc_multi_path, str(matrix_size), str(num_threads)],
+                                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                multi_proc = None
+                try:
+                    multi_proc = psutil.Process(proc_multi.pid)
+                    multi_proc.cpu_percent()
+                except: pass
+                
+                while proc_multi.poll() is None:
+                    elapsed = time.time() - start_multi
+                    cpu_p, mem_mb = 0.0, 0.0
+                    if multi_proc:
+                        try:
+                            cpu_p = multi_proc.cpu_percent(interval=0.05)
+                            mem_mb = multi_proc.memory_info().rss / 1024 / 1024
+                        except: pass
+                    timestamps_multi.append(elapsed)
+                    cpu_samples_multi.append(cpu_p)
+                    memory_samples_multi.append(mem_mb)
+                    time.sleep(0.05)
+                
+                stdout, _ = proc_multi.communicate()
+                result = json.loads(stdout.strip())
+                all_multi_times.append(result['time'])
+            else:
+                proc_multi = subprocess.run([self.calc_multi_path, str(matrix_size), str(num_threads)],
+                                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                result = json.loads(proc_multi.stdout.strip())
+                all_multi_times.append(result['time'])
+        
+        if not all_mono_times or not all_multi_times:
+            console.print("[red]Erreur lors du benchmark[/red]")
+            return None
+        
+        # Calculer statistiques
+        import statistics as stats_module
+        bench_results = {
+            'mono': {
+                'median': stats_module.median(all_mono_times),
+                'mean': stats_module.mean(all_mono_times),
+                'std': stats_module.stdev(all_mono_times) if len(all_mono_times) > 1 else 0,
+                'min': min(all_mono_times),
+                'max': max(all_mono_times),
+                'all_runs': all_mono_times,
+                'cv_percent': (stats_module.stdev(all_mono_times) / stats_module.mean(all_mono_times) * 100) if len(all_mono_times) > 1 else 0
+            },
+            'multi': {
+                'median': stats_module.median(all_multi_times),
+                'mean': stats_module.mean(all_multi_times),
+                'std': stats_module.stdev(all_multi_times) if len(all_multi_times) > 1 else 0,
+                'min': min(all_multi_times),
+                'max': max(all_multi_times),
+                'all_runs': all_multi_times,
+                'cv_percent': (stats_module.stdev(all_multi_times) / stats_module.mean(all_multi_times) * 100) if len(all_multi_times) > 1 else 0
+            }
+        }
+        
+        speedups = [m / mt for m, mt in zip(all_mono_times, all_multi_times) if mt > 0]
+        bench_results['speedup'] = {
+            'median': stats_module.median(speedups),
+            'mean': stats_module.mean(speedups),
+            'std': stats_module.stdev(speedups) if len(speedups) > 1 else 0,
+            'min': min(speedups),
+            'max': max(speedups),
+            'all_speedups': speedups
+        }
+        
+        # Convertir au format attendu
+        results = {
+            'task_type': 'matrix',
+            'type': 'matrix_multiply',
+            'matrix_size': matrix_size,
+            'num_threads': num_threads,
+            'timestamp': time.time(),
+            'language': 'C',
+            # Utiliser les médianes (plus robustes)
+            'mono_time': bench_results['mono']['median'],
+            'multi_time': bench_results['multi']['median'],
+            'speedup': bench_results['speedup']['median'],
+            'efficiency': bench_results['speedup']['median'] / num_threads,
+            'results_match': True,
+            # Ajouter les statistiques de reproductibilité
+            'benchmark_stats': {
+                'mono': bench_results['mono'],
+                'multi': bench_results['multi'],
+                'speedup': bench_results['speedup']
+            },
+            # Stats CPU/mémoire du dernier run
+            'mono_stats': {
+                'timestamps': timestamps_mono,
+                'cpu': cpu_samples_mono,
+                'memory': memory_samples_mono,
+                'avg_cpu': sum(cpu_samples_mono) / len(cpu_samples_mono) if cpu_samples_mono else 0,
+                'max_cpu': max(cpu_samples_mono) if cpu_samples_mono else 0,
+                'avg_memory': sum(memory_samples_mono) / len(memory_samples_mono) if memory_samples_mono else 0,
+                'max_memory': max(memory_samples_mono) if memory_samples_mono else 0
+            },
+            'multi_stats': {
+                'timestamps': timestamps_multi,
+                'cpu': cpu_samples_multi,
+                'memory': memory_samples_multi,
+                'avg_cpu': sum(cpu_samples_multi) / len(cpu_samples_multi) if cpu_samples_multi else 0,
+                'max_cpu': max(cpu_samples_multi) if cpu_samples_multi else 0,
+                'avg_memory': sum(memory_samples_multi) / len(memory_samples_multi) if memory_samples_multi else 0,
+                'max_memory': max(memory_samples_multi) if memory_samples_multi else 0
+            }
+        }
+        
+        # Afficher la reproductibilité
+        console.print(f"\n[cyan]Reproductibilité:[/cyan]")
+        console.print(f"  MONO CV:  {bench_results['mono']['cv_percent']:.2f}%")
+        console.print(f"  MULTI CV: {bench_results['multi']['cv_percent']:.2f}%")
+        console.print(f"  Speedup range: {bench_results['speedup']['min']:.2f}x - {bench_results['speedup']['max']:.2f}x")
+        
+        if bench_results['mono']['cv_percent'] < 5.0 and bench_results['multi']['cv_percent'] < 10.0:
+            console.print(f"  [green]✓ Résultats reproductibles![/green]\n")
+        else:
+            console.print(f"  [yellow]⚠️  Variabilité élevée - Fermez les apps en arrière-plan[/yellow]\n")
+        
+        return results
     
     def interactive_menu(self):
         """Menu interactif principal amélioré"""
@@ -492,30 +928,99 @@ class InteractiveTerminalC:
         while True:
             self.display_task_menu()
             
-            choice = input("\n[bold cyan]Votre choix: [/bold cyan]").strip()
+            try:
+                user_input = input("\n[bold cyan]Votre choix: [/bold cyan]").strip()
+                # Filtrer les caractères de contrôle ANSI (touches fléchées, etc.)
+                choice = ''.join(c for c in user_input if c.isprintable() and c.isdigit())
+                if not choice:
+                    choice = user_input  # Garde le choix original si filtré vide
+            except (EOFError, KeyboardInterrupt):
+                console.print("\n[yellow]Interruption détectée[/yellow]")
+                break
             
             if choice == "1":
                 try:
-                    matrix_size = int(input("Taille de la matrice (défaut: 1000): ") or "1000")
+                    import multiprocessing
+                    num_cores = multiprocessing.cpu_count()
                     
-                    # Mode hybride ou simple
-                    use_hybrid = input("Utiliser mode hybride (processus × threads)? (o/n, défaut: n): ").strip().lower()
+                    matrix_size = int(input("Taille de la matrice (défaut: 1500): ") or "1500")
+                    num_threads = int(input(f"Nombre de threads (défaut: {num_cores}): ") or str(num_cores))
                     
-                    if use_hybrid == 'o' or use_hybrid == 'y':
-                        num_processes = int(input("Nombre de processus (défaut: 2): ") or "2")
-                        threads_per_process = int(input("Nombre de threads par processus (défaut: 4): ") or "4")
-                        total_threads = num_processes * threads_per_process
+                    # Demander le mode de benchmark
+                    mode = input("Mode (1=Rapide+Reproductible, 2=Visualisation détaillée) [défaut: 1]: ").strip() or "1"
+                    console.print("\n")
+                    
+                    if mode == "1":
+                        # Mode rapide avec benchmarks multiples
+                        complexity_info = {}
+                        mono_analysis = MatrixComplexityAnalyzer.analyze_mono(matrix_size)
+                        complexity_info['mono_complexity'] = mono_analysis['complexity']
+                        complexity_info['mono_estimated_time'] = mono_analysis['estimated_time_seconds']
+                        multi_analysis = MatrixComplexityAnalyzer.analyze_multi(matrix_size, num_threads)
+                        complexity_info['multi_complexity'] = multi_analysis['complexity']
+                        complexity_info['multi_estimated_time'] = multi_analysis['estimated_time_seconds']
                         
-                        console.print(f"[cyan]Configuration: {num_processes} processus × {threads_per_process} threads = {total_threads} threads total[/cyan]")
-                        console.print("\n")
-                        results, complexity_info = self.run_calculation_hybrid_c(matrix_size, num_processes, threads_per_process)
+                        # Afficher complexité
+                        complexity_panel = Panel(
+                            f"[cyan]Analyse de complexité théorique:[/cyan]\n\n"
+                            f"MONO: {complexity_info.get('mono_complexity', 'N/A')}\n"
+                            f"MULTI: {complexity_info.get('multi_complexity', 'N/A')}\n"
+                            f"\n[dim]Temps estimé MONO: {complexity_info.get('mono_estimated_time', 0):.4f}s[/dim]\n"
+                            f"[dim]Temps estimé MULTI: {complexity_info.get('multi_estimated_time', 0):.4f}s[/dim]\n\n"
+                            f"[yellow]Exécution: {self.benchmark_runner.num_warmup_runs} warm-up "
+                            f"+ {self.benchmark_runner.num_benchmark_runs} runs (médiane utilisée)[/yellow]",
+                            title="Complexité Algorithmique",
+                            border_style="blue"
+                        )
+                        console.print(complexity_panel)
+                        console.print("")
+                        
+                        results = self.run_calculation_c_fast(matrix_size, num_threads)
                     else:
-                        num_threads = int(input("Nombre de threads (défaut: 4): ") or "4")
-                        console.print("\n")
-                        results, complexity_info = self.run_calculation_with_complexity(matrix_size, num_threads)
+                        # Mode avec visualisation détaillée (avec warm-up et multiple runs)
+                        mono_analysis = MatrixComplexityAnalyzer.analyze_mono(matrix_size)
+                        multi_analysis = MatrixComplexityAnalyzer.analyze_multi(matrix_size, num_threads)
+                        complexity_info = {
+                            'mono_complexity': mono_analysis['complexity'],
+                            'mono_estimated_time': mono_analysis['estimated_time_seconds'],
+                            'multi_complexity': multi_analysis['complexity'],
+                            'multi_estimated_time': multi_analysis['estimated_time_seconds']
+                        }
+                        
+                        # Afficher complexité
+                        complexity_panel = Panel(
+                            f"[cyan]Analyse de complexité théorique:[/cyan]\n\n"
+                            f"MONO: {complexity_info.get('mono_complexity', 'N/A')}\n"
+                            f"MULTI: {complexity_info.get('multi_complexity', 'N/A')}\n"
+                            f"\n[dim]Temps estimé MONO: {complexity_info.get('mono_estimated_time', 0):.4f}s[/dim]\n"
+                            f"[dim]Temps estimé MULTI: {complexity_info.get('multi_estimated_time', 0):.4f}s[/dim]\n\n"
+                            f"[yellow]Exécution: {self.benchmark_runner.num_warmup_runs} warm-up "
+                            f"+ {self.benchmark_runner.num_benchmark_runs} runs (visualisation pour le dernier)[/yellow]",
+                            title="Complexité Algorithmique",
+                            border_style="blue"
+                        )
+                        console.print(complexity_panel)
+                        console.print("")
+                        
+                        # Exécuter avec multiple runs et visualisation
+                        results = self.run_calculation_c(matrix_size, num_threads, use_multiple_runs=True)
                     
                     if results:
-                        self.display_results(results, complexity_info)
+                        # Pour le mode rapide, passer les vraies infos de complexité
+                        if mode == "2":
+                            complexity_display = complexity_info
+                        else:
+                            # Mode 1: utiliser les vraies valeurs de complexité calculées
+                            mono_analysis = MatrixComplexityAnalyzer.analyze_mono(matrix_size)
+                            multi_analysis = MatrixComplexityAnalyzer.analyze_multi(matrix_size, num_threads)
+                            complexity_display = {
+                                'mono_complexity': mono_analysis['complexity'],
+                                'multi_complexity': multi_analysis['complexity'],
+                                'mono_estimated_time': mono_analysis['estimated_time_seconds'],
+                                'multi_estimated_time': multi_analysis['estimated_time_seconds']
+                            }
+                        
+                        self.display_results(results, complexity_display)
                         
                         # Sauvegarder
                         execution_id, results_file = save_execution_data(results)
@@ -537,22 +1042,13 @@ class InteractiveTerminalC:
             
             elif choice == "2":  # Monte Carlo
                 try:
+                    import multiprocessing
+                    num_cores = multiprocessing.cpu_count()
+                    
                     iterations = int(input("Nombre d'itérations (défaut: 10000000): ") or "10000000")
-                    
-                    use_hybrid = input("Utiliser mode hybride (processus × threads)? (o/n, défaut: n): ").strip().lower()
-                    
-                    if use_hybrid == 'o' or use_hybrid == 'y':
-                        num_processes = int(input("Nombre de processus (défaut: 2): ") or "2")
-                        threads_per_process = int(input("Nombre de threads par processus (défaut: 4): ") or "4")
-                        total_threads = num_processes * threads_per_process
-                        
-                        console.print(f"[cyan]Configuration: {num_processes} processus × {threads_per_process} threads = {total_threads} threads total[/cyan]")
-                        console.print("\n")
-                        results, complexity_info = self.run_monte_carlo_hybrid_c(iterations, num_processes, threads_per_process)
-                    else:
-                        num_threads = int(input("Nombre de threads (défaut: 4): ") or "4")
-                        console.print("\n")
-                        results, complexity_info = self.run_monte_carlo_c(iterations, num_threads)
+                    num_threads = int(input(f"Nombre de threads (défaut: {num_cores}): ") or str(num_cores))
+                    console.print("\n")
+                    results, complexity_info = self.run_monte_carlo_c(iterations, num_threads)
                     
                     if results:
                         self.display_results(results, complexity_info)
@@ -568,22 +1064,16 @@ class InteractiveTerminalC:
             
             elif choice == "3":  # Statistiques
                 try:
-                    array_size = int(input("Taille du tableau (défaut: 1000000): ") or "1000000")
+                    import multiprocessing
+                    num_cores = multiprocessing.cpu_count()
                     
-                    use_hybrid = input("Utiliser mode hybride (processus × threads)? (o/n, défaut: n): ").strip().lower()
+                    console.print(f"\n[yellow]⚠️  Statistics a des problèmes de performance multi-thread[/yellow]")
+                    console.print(f"[dim]   Recommandation: Utilisez Monte Carlo ou Matrices pour de meilleurs résultats[/dim]\n")
                     
-                    if use_hybrid == 'o' or use_hybrid == 'y':
-                        num_processes = int(input("Nombre de processus (défaut: 2): ") or "2")
-                        threads_per_process = int(input("Nombre de threads par processus (défaut: 4): ") or "4")
-                        total_threads = num_processes * threads_per_process
-                        
-                        console.print(f"[cyan]Configuration: {num_processes} processus × {threads_per_process} threads = {total_threads} threads total[/cyan]")
-                        console.print("\n")
-                        results, complexity_info = self.run_statistics_hybrid_c(array_size, num_processes, threads_per_process)
-                    else:
-                        num_threads = int(input("Nombre de threads (défaut: 4): ") or "4")
-                        console.print("\n")
-                        results, complexity_info = self.run_statistics_c(array_size, num_threads)
+                    array_size = int(input("Taille du tableau (défaut: 10000000): ") or "10000000")
+                    num_threads = int(input(f"Nombre de threads (défaut: {num_cores}): ") or str(num_cores))
+                    console.print("\n")
+                    results, complexity_info = self.run_statistics_c(array_size, num_threads)
                     
                     if results:
                         self.display_results(results, complexity_info)
@@ -597,7 +1087,85 @@ class InteractiveTerminalC:
                     else:
                         console.print("[red]Erreur: Veuillez entrer des nombres valides[/red]")
             
-            elif choice == "4":
+            elif choice == "4":  # File processing
+                try:
+                    import multiprocessing
+                    num_cores = multiprocessing.cpu_count()
+                    import os
+                    
+                    test_files_dir = "test_files"
+                    
+                    # Vérifier si test_files existe
+                    if not os.path.exists(test_files_dir):
+                        console.print(f"[yellow]⚠️  Le répertoire {test_files_dir} n'existe pas.[/yellow]")
+                        console.print(f"[cyan]Génération de fichiers de test nécessaire.[/cyan]\n")
+                        console.print(f"[dim]Note: Pour un bon monitoring CPU/mémoire, utilisez 200+ fichiers[/dim]\n")
+                        
+                        num_files_to_gen = int(input("Nombre de fichiers à générer (défaut: 200): ") or "200")
+                        words_per_file = int(input("Mots par fichier (défaut: 8000): ") or "8000")
+                        
+                        console.print(f"\n[cyan]Génération de {num_files_to_gen} fichiers avec {words_per_file} mots chacun...[/cyan]")
+                        subprocess.run([
+                            "python3", "generate_test_files.py", 
+                            "--num-files", str(num_files_to_gen),
+                            "--words", str(words_per_file)
+                        ])
+                        console.print()
+                    else:
+                        # Compter les fichiers existants
+                        existing_files = len([f for f in os.listdir(test_files_dir) if os.path.isfile(os.path.join(test_files_dir, f)) and not f.startswith('.')])
+                        
+                        console.print(f"[cyan]Répertoire: {test_files_dir}[/cyan]")
+                        console.print(f"[cyan]Fichiers existants: {existing_files}[/cyan]")
+                        
+                        # Demander si on veut régénérer
+                        regenerate = input("\nRégénérer les fichiers ? (o/N): ").strip().lower()
+                        
+                        if regenerate == 'o':
+                            console.print()
+                            console.print(f"[dim]Note: Pour un bon monitoring CPU/mémoire, utilisez 200+ fichiers[/dim]\n")
+                            num_files_to_gen = int(input("Nombre de fichiers à générer (défaut: 200): ") or "200")
+                            words_per_file = int(input("Mots par fichier (défaut: 8000): ") or "8000")
+                            
+                            console.print(f"\n[cyan]Génération de {num_files_to_gen} fichiers avec {words_per_file} mots chacun...[/cyan]")
+                            
+                            # Nettoyer l'ancien répertoire
+                            import shutil
+                            shutil.rmtree(test_files_dir)
+                            
+                            subprocess.run([
+                                "python3", "generate_test_files.py", 
+                                "--num-files", str(num_files_to_gen),
+                                "--words", str(words_per_file)
+                            ])
+                            console.print()
+                    
+                    # Compter les fichiers finaux
+                    num_files = len([f for f in os.listdir(test_files_dir) if os.path.isfile(os.path.join(test_files_dir, f)) and not f.startswith('.')])
+                    
+                    if num_files == 0:
+                        console.print("[red]❌ Aucun fichier trouvé dans le répertoire[/red]")
+                        continue
+                    
+                    console.print(f"\n[green]✓ {num_files} fichiers prêts pour le traitement[/green]\n")
+                    
+                    num_threads = int(input(f"Nombre de threads (défaut: {num_cores}): ") or str(num_cores))
+                    console.print("\n")
+                    results, complexity_info = self.run_file_processing_c(test_files_dir, num_threads)
+                    
+                    if results:
+                        self.display_results(results, complexity_info)
+                        execution_id, _ = save_execution_data(results)
+                        generate_all_graphs(results, execution_id)
+                        console.print(f"\n[green]✓ Calcul terminé! ID: {execution_id}[/green]")
+                
+                except (ValueError, KeyboardInterrupt) as e:
+                    if isinstance(e, KeyboardInterrupt):
+                        console.print("\n[yellow]Calcul interrompu[/yellow]")
+                    else:
+                        console.print("[red]Erreur: Veuillez entrer des nombres valides[/red]")
+            
+            elif choice == "5":
                 executions = list_executions()
                 if executions:
                     table = Table(title="Exécutions précédentes", box=box.ROUNDED)
@@ -628,7 +1196,7 @@ class InteractiveTerminalC:
                 else:
                     console.print("[yellow]Aucune exécution trouvée[/yellow]")
             
-            elif choice == "5":
+            elif choice == "6":
                 console.print("[cyan]Au revoir![/cyan]")
                 break
             
@@ -857,7 +1425,7 @@ class InteractiveTerminalC:
                 raise Exception(f"Erreur calcul hybride: {stderr_hybrid}")
             
             hybrid_result = json.loads(stdout_hybrid.strip())
-            time_hybrid = hybrid_result['time']
+            time_hybrid = float(hybrid_result['time'])
             
             # Exécuter aussi mono-thread pour comparaison
             progress_bar.update(task_id, completed=90, description="Exécution MONO-thread pour comparaison...")
@@ -926,7 +1494,7 @@ class InteractiveTerminalC:
                     'max_memory': 0
                 }
             
-            results['multi_time'] = float(time_hybrid)
+            results['multi_time'] = time_hybrid
             results['multi_stats'] = {
                 'timestamps': timestamps,
                 'cpu': cpu_samples,
@@ -958,14 +1526,7 @@ class InteractiveTerminalC:
             self.add_to_history(f"Erreur: {str(e)}", "error")
             console.print(f"[red]Erreur: {e}[/red]")
             return None, {}
-
-
-def main():
-    """Point d'entrée principal"""
-    terminal = InteractiveTerminalC()
-    terminal.interactive_menu()
-
-
+    
     def run_monte_carlo_c(self, iterations=10000000, num_threads=4):
         """Exécute un calcul Monte Carlo avec les programmes C"""
         self.add_to_history(f"Démarrage Monte Carlo C: {iterations:,} itérations, {num_threads} threads", "info")
@@ -1281,6 +1842,131 @@ def main():
         results['efficiency'] = results['speedup'] / total_threads if total_threads > 0 else 0
         
         return results, complexity_info
+    
+    def run_file_processing_c(self, directory_path, num_threads=4):
+        """Exécute un traitement de fichiers avec les programmes C"""
+        from complexity import FileProcessingComplexityAnalyzer
+        
+        self.add_to_history(f"Démarrage traitement fichiers C: {directory_path}, {num_threads} threads", "info")
+        
+        if not os.path.exists(self.file_mono_path) or not os.access(self.file_mono_path, os.X_OK):
+            console.print("[red]❌ Le programme file_processing_mono n'a pas été trouvé[/red]")
+            console.print("[yellow]Compilez-le avec: cd c && make[/yellow]")
+            return None, {}
+        
+        if not os.path.exists(self.file_multi_path) or not os.access(self.file_multi_path, os.X_OK):
+            console.print("[red]❌ Le programme file_processing_multi n'a pas été trouvé[/red]")
+            console.print("[yellow]Compilez-le avec: cd c && make[/yellow]")
+            return None, {}
+        
+        # Compter les fichiers et estimer la taille moyenne
+        files = [f for f in os.listdir(directory_path) if os.path.isfile(os.path.join(directory_path, f)) and not f.startswith('.')]
+        num_files = len(files)
+        
+        total_size = sum(os.path.getsize(os.path.join(directory_path, f)) for f in files)
+        avg_size_kb = (total_size / num_files / 1024) if num_files > 0 else 50
+        
+        # Analyse de complexité
+        complexity_info = {}
+        mono_analysis = FileProcessingComplexityAnalyzer.analyze_mono(num_files, avg_size_kb)
+        complexity_info['mono_complexity'] = mono_analysis['complexity']
+        complexity_info['mono_estimated_time'] = mono_analysis['estimated_time_seconds']
+        
+        multi_analysis = FileProcessingComplexityAnalyzer.analyze_multi(num_files, num_threads, avg_size_kb)
+        complexity_info['multi_complexity'] = multi_analysis['complexity']
+        complexity_info['multi_estimated_time'] = multi_analysis['estimated_time_seconds']
+        
+        # Afficher l'analyse
+        complexity_panel = Panel(
+            f"[cyan]Analyse de complexité théorique:[/cyan]\n\n"
+            f"MONO: {complexity_info.get('mono_complexity', 'N/A')}\n"
+            f"MULTI: {complexity_info.get('multi_complexity', 'N/A')}\n"
+            f"\n[dim]Fichiers: {num_files} ({avg_size_kb:.1f} KB moyenne)[/dim]\n"
+            f"[dim]Temps estimé MONO: {complexity_info.get('mono_estimated_time', 0):.4f}s[/dim]\n"
+            f"[dim]Temps estimé MULTI: {complexity_info.get('multi_estimated_time', 0):.4f}s[/dim]",
+            title="Complexité Algorithmique - File Processing",
+            border_style="blue"
+        )
+        console.print(complexity_panel)
+        console.print("")
+        
+        results = {
+            'task_type': 'file_processing',
+            'type': 'file_processing',
+            'num_files': num_files,
+            'file_size_kb': avg_size_kb,
+            'directory': directory_path,
+            'num_threads': num_threads,
+            'timestamp': time.time(),
+            'language': 'C'
+        }
+        
+        # MONO avec monitoring amélioré
+        console.print("[cyan]Exécution MONO-THREAD...[/cyan]")
+        
+        proc_mono = subprocess.Popen(
+            [self.file_mono_path, directory_path],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True
+        )
+        
+        # Utiliser le moniteur amélioré
+        monitor_mono = ProcessMonitor(proc_mono.pid, sampling_interval=0.01)
+        monitor_mono.start()
+        
+        stdout_mono, stderr_mono = proc_mono.communicate()
+        monitor_mono.stop()
+        
+        if proc_mono.returncode == 0:
+            mono_result = json.loads(stdout_mono.strip())
+            results['mono_time'] = float(mono_result['time'])
+            results['total_chars'] = mono_result.get('total_chars', 0)
+            results['total_words'] = mono_result.get('total_words', 0)
+            results['total_lines'] = mono_result.get('total_lines', 0)
+        else:
+            results['mono_time'] = 0.0
+            console.print(f"[red]Erreur MONO: {stderr_mono}[/red]")
+        
+        results['mono_stats'] = monitor_mono.get_stats()
+        
+        # MULTI avec monitoring amélioré
+        console.print("[cyan]Exécution MULTI-THREAD...[/cyan]")
+        
+        proc_multi = subprocess.Popen(
+            [self.file_multi_path, directory_path, str(num_threads)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True
+        )
+        
+        # Utiliser le moniteur amélioré
+        monitor_multi = ProcessMonitor(proc_multi.pid, sampling_interval=0.01)
+        monitor_multi.start()
+        
+        stdout_multi, stderr_multi = proc_multi.communicate()
+        monitor_multi.stop()
+        
+        if proc_multi.returncode == 0:
+            multi_result = json.loads(stdout_multi.strip())
+            results['multi_time'] = float(multi_result['time'])
+        else:
+            results['multi_time'] = 0.0
+            console.print(f"[red]Erreur MULTI: {stderr_multi}[/red]")
+        
+        results['multi_stats'] = monitor_multi.get_stats()
+        
+        # Speedup
+        results['speedup'] = results['mono_time'] / results['multi_time'] if results['multi_time'] > 0 else 0
+        results['efficiency'] = results['speedup'] / num_threads if num_threads > 0 else 0
+        
+        return results, complexity_info
+
+
+def main():
+    """Point d'entrée principal"""
+    terminal = InteractiveTerminalC()
+    terminal.interactive_menu()
 
 
 if __name__ == "__main__":

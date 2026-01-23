@@ -1,5 +1,22 @@
 /*
- * Calcul mono-thread de multiplication de matrices en C
+ * ============================================================================
+ * !*! CAHIER DES CHARGES - VERSION MONO-THREAD
+ * ============================================================================
+ * !*! 1. PROGRAMMATION MONO-THREAD (Exécution séquentielle)
+ * !*!    ✓ Code séquentiel simple avec boucle for traitant toutes les tâches
+ * !*!    ✓ Tâche intensive parallélisable : Multiplication de matrices (O(n³))
+ * !*!    ✓ Un seul thread d'exécution (traitement ligne par ligne)
+ * 
+ * !*! 2. MESURE DE PERFORMANCE (Comparaison avec multi-thread)
+ * !*!    ✓ Mesure précise du temps d'exécution avec clock_gettime/gettimeofday
+ * !*!    ✓ Output JSON pour analyse automatique (moyenne/écart-type sur 10 runs)
+ * !*!    ✓ Seed fixe (srand(42)) pour reproductibilité des benchmarks
+ * 
+ * !*! 3. OPTIMISATIONS SÉQUENTIELLES
+ * !*!    ✓ Blocking/Tiling pour améliorer localité cache (éviter cache misses)
+ * !*!    ✓ Loop unrolling pour réduire overhead des boucles
+ * !*!    ✓ Compilation avec -O3 -march=native pour vectorisation SIMD
+ * ============================================================================
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,14 +32,20 @@ double get_time() {
 }
 
 void matrix_multiply(double *A, double *B, double *C, int n) {
-    // Optimisation: Blocking (tile-based) pour améliorer la localité mémoire
-    // Taille de bloc optimale pour le cache L1 (généralement 32-64 KB)
-    // Pour des doubles (8 bytes), un bloc de 64x64 = 32 KB
-    // Ajuster dynamiquement selon la taille de la matrice
+    // !*! CAHIER DES CHARGES - CODE SÉQUENTIEL MONO-THREAD
+    // !*! Traitement séquentiel : Boucle for simple qui traite toutes les lignes
+    // !*! de la matrice une par une (pas de parallélisme, un seul thread)
+    // !*! 
+    // !*! OPTIMISATION RESSOURCES (Analyse demandée dans cahier des charges):
+    // !*! - Blocking/Tiling : Améliore localité cache → Réduit CPU cache misses
+    // !*! - Adaptif selon taille matrice → Optimise usage mémoire L1/L2/L3
+    // !*! - Résultat : Meilleure utilisation CPU même en mono-thread
     int BLOCK_SIZE = 64;
     if (n < 500) BLOCK_SIZE = 32;
     else if (n > 2000) BLOCK_SIZE = 128;
     
+    // !*! EXÉCUTION SÉQUENTIELLE : Traite chaque ligne i de 0 à n-1
+    // !*! Une seule tâche à la fois, pas de parallélisme → Baseline pour comparaison
     for (int i = 0; i < n; i++) {
         double *C_row = &C[i * n];
         
@@ -97,21 +120,27 @@ int main(int argc, char *argv[]) {
         exit(1);
     }
     
-    // Initialiser les matrices avec des valeurs aléatoires
-    srand(time(NULL));
+    // !*! CAHIER DES CHARGES - REPRODUCTIBILITÉ DES BENCHMARKS
+    // !*! Seed fixe (42 + n) : Garantit les mêmes données entre runs
+    // !*! → Permet comparaison fiable mono vs multi (pas de variation aléatoire)
+    srand(42 + n);
     for (int i = 0; i < n * n; i++) {
         A[i] = (double)rand() / RAND_MAX;
         B[i] = (double)rand() / RAND_MAX;
     }
     
-    // Mesurer le temps
+    // !*! CAHIER DES CHARGES - MESURE PRÉCISE DES PERFORMANCES
+    // !*! Utilisation de gettimeofday() pour timing haute précision (microsecondes)
+    // !*! Cette mesure sera comparée avec le multi-thread pour calculer le speedup
     double start_time = get_time();
     matrix_multiply(A, B, C, n);
     double end_time = get_time();
     
     double elapsed = end_time - start_time;
     
-    // Afficher le résultat (format JSON pour le parsing Python)
+    // !*! CAHIER DES CHARGES - OUTPUT POUR ANALYSE AUTOMATIQUE
+    // !*! Format JSON : Permet parsing Python pour graphs (matplotlib)
+    // !*! Timing réel utilisé pour calculer moyenne/écart-type sur 10+ runs
     printf("{\"time\": %.6f, \"matrix_size\": %d}\n", elapsed, n);
     
     // Nettoyer
