@@ -105,33 +105,116 @@ int send_executions_list(int client_fd, const char* results_dir) {
                 snprintf(id_line, sizeof(id_line), "    \"id\": \"%s\",\n", exec_id);
                 strcat(json, id_line);
                 
-                // Lire quelques lignes pour extraire les données
+                // Variables pour stocker les données
+                double mono_time = 0, multi_time = 0;
+                int matrix_size = 0, num_threads = 0, iterations = 0, array_size = 0, num_files = 0;
+                char task_type[64] = "unknown";
+                char language[32] = "Python";
+                
+                // Lire toutes les lignes pour extraire les données
                 while (fgets(line, sizeof(line), f)) {
+                    // Temps (supporter avec et sans virgule)
                     if (strstr(line, "\"mono_time\"")) {
-                        double mono_time;
-                        sscanf(line, "  \"mono_time\": %lf,", &mono_time);
-                        char mono_line[256];
-                        snprintf(mono_line, sizeof(mono_line), "    \"mono_time\": %.4f,\n", mono_time);
-                        strcat(json, mono_line);
+                        sscanf(line, "  \"mono_time\": %lf", &mono_time);
                     }
                     if (strstr(line, "\"multi_time\"")) {
-                        double multi_time;
-                        sscanf(line, "  \"multi_time\": %lf,", &multi_time);
-                        char multi_line[256];
-                        snprintf(multi_line, sizeof(multi_line), "    \"multi_time\": %.4f,\n", multi_time);
-                        strcat(json, multi_line);
+                        sscanf(line, "  \"multi_time\": %lf", &multi_time);
                     }
+                    
+                    // Paramètres selon le type de tâche (supporter avec et sans virgule)
                     if (strstr(line, "\"matrix_size\"")) {
-                        int size;
-                        sscanf(line, "  \"matrix_size\": %d,", &size);
-                        char size_line[256];
-                        snprintf(size_line, sizeof(size_line), "    \"matrix_size\": %d,\n", size);
-                        strcat(json, size_line);
+                        sscanf(line, "  \"matrix_size\": %d", &matrix_size);
+                    }
+                    if (strstr(line, "\"num_threads\"")) {
+                        sscanf(line, "  \"num_threads\": %d", &num_threads);
+                    }
+                    if (strstr(line, "\"iterations\"")) {
+                        sscanf(line, "  \"iterations\": %d", &iterations);
+                    }
+                    if (strstr(line, "\"array_size\"")) {
+                        sscanf(line, "  \"array_size\": %d", &array_size);
+                    }
+                    if (strstr(line, "\"num_files\"")) {
+                        sscanf(line, "  \"num_files\": %d", &num_files);
+                    }
+                    
+                    // Type de tâche (priorité à task_type, supporter avec et sans virgule)
+                    if (strstr(line, "\"task_type\"")) {
+                        char temp[64];
+                        if (sscanf(line, "  \"task_type\": \"%63[^\"]\"", temp) == 1) {
+                            strncpy(task_type, temp, sizeof(task_type) - 1);
+                            task_type[sizeof(task_type) - 1] = '\0';
+                        }
+                    } else if (strstr(line, "\"type\"")) {
+                        char temp[64];
+                        if (sscanf(line, "  \"type\": \"%63[^\"]\"", temp) == 1 && strcmp(task_type, "unknown") == 0) {
+                            strncpy(task_type, temp, sizeof(task_type) - 1);
+                            task_type[sizeof(task_type) - 1] = '\0';
+                        }
+                    }
+                    
+                    // Langage (supporter avec et sans virgule)
+                    if (strstr(line, "\"language\"")) {
+                        char temp[32];
+                        if (sscanf(line, "  \"language\": \"%31[^\"]\"", temp) == 1) {
+                            strncpy(language, temp, sizeof(language) - 1);
+                            language[sizeof(language) - 1] = '\0';
+                        }
                     }
                 }
                 fclose(f);
                 
-                strcat(json, "    \"type\": \"matrix_multiply\"\n");
+                // Déterminer le type si non spécifié
+                if (strcmp(task_type, "unknown") == 0) {
+                    if (matrix_size > 0) {
+                        strncpy(task_type, "matrix", sizeof(task_type) - 1);
+                    } else if (iterations > 0) {
+                        strncpy(task_type, "monte_carlo", sizeof(task_type) - 1);
+                    } else if (array_size > 0) {
+                        strncpy(task_type, "statistics", sizeof(task_type) - 1);
+                    } else if (num_files > 0) {
+                        strncpy(task_type, "file_processing", sizeof(task_type) - 1);
+                    }
+                }
+                
+                // Ajouter les données au JSON
+                char mono_line[256], multi_line[256];
+                snprintf(mono_line, sizeof(mono_line), "    \"mono_time\": %.4f,\n", mono_time);
+                snprintf(multi_line, sizeof(multi_line), "    \"multi_time\": %.4f,\n", multi_time);
+                strcat(json, mono_line);
+                strcat(json, multi_line);
+                
+                if (matrix_size > 0) {
+                    char size_line[256];
+                    snprintf(size_line, sizeof(size_line), "    \"matrix_size\": %d,\n", matrix_size);
+                    strcat(json, size_line);
+                }
+                if (num_threads > 0) {
+                    char threads_line[256];
+                    snprintf(threads_line, sizeof(threads_line), "    \"num_threads\": %d,\n", num_threads);
+                    strcat(json, threads_line);
+                }
+                if (iterations > 0) {
+                    char iter_line[256];
+                    snprintf(iter_line, sizeof(iter_line), "    \"iterations\": %d,\n", iterations);
+                    strcat(json, iter_line);
+                }
+                if (array_size > 0) {
+                    char arr_line[256];
+                    snprintf(arr_line, sizeof(arr_line), "    \"array_size\": %d,\n", array_size);
+                    strcat(json, arr_line);
+                }
+                if (num_files > 0) {
+                    char files_line[256];
+                    snprintf(files_line, sizeof(files_line), "    \"num_files\": %d,\n", num_files);
+                    strcat(json, files_line);
+                }
+                
+                char type_line[256], lang_line[256];
+                snprintf(type_line, sizeof(type_line), "    \"task_type\": \"%s\",\n", task_type);
+                snprintf(lang_line, sizeof(lang_line), "    \"language\": \"%s\"\n", language);
+                strcat(json, type_line);
+                strcat(json, lang_line);
                 strcat(json, "  }");
             }
         }

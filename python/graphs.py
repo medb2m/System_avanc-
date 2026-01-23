@@ -7,12 +7,17 @@ import matplotlib.pyplot as plt
 import numpy as np
 from pathlib import Path
 from utils import RESULTS_DIR
+from complexity import (
+    MatrixComplexityAnalyzer,
+    MonteCarloComplexityAnalyzer,
+    StatisticsComplexityAnalyzer
+)
 
 RESULTS_DIR.mkdir(exist_ok=True)
 
 def generate_time_comparison_graph(results, execution_id):
-    """Graphe de comparaison des temps d'exécution"""
-    fig, ax = plt.subplots(figsize=(10, 6))
+    """Graphe de comparaison des temps d'exécution avec complexité"""
+    fig, ax = plt.subplots(figsize=(12, 7))
     
     methods = ['MONO-thread', 'MULTI-thread']
     times = [results['mono_time'], results['multi_time']]
@@ -27,9 +32,69 @@ def generate_time_comparison_graph(results, execution_id):
                 f'{time:.4f}s',
                 ha='center', va='bottom', fontsize=12, fontweight='bold')
     
+    # Ajouter l'analyse de complexité si disponible
+    task_type = results.get('task_type', 'matrix')
+    complexity_text = ""
+    estimated_times = []
+    
+    try:
+        if task_type == 'matrix':
+            n = results.get('matrix_size', 1000)
+            num_threads = results.get('num_threads', 4)
+            mono_analysis = MatrixComplexityAnalyzer.analyze_mono(n)
+            multi_analysis = MatrixComplexityAnalyzer.analyze_multi(n, num_threads)
+            complexity_text = f"Complexité:\nMONO: {mono_analysis['complexity']}\nMULTI: {multi_analysis['complexity']}"
+            estimated_times = [mono_analysis['estimated_time_seconds'], multi_analysis['estimated_time_seconds']]
+        elif task_type == 'monte_carlo':
+            iterations = results.get('iterations', 10000000)
+            num_threads = results.get('num_threads', 4)
+            mono_analysis = MonteCarloComplexityAnalyzer.analyze_mono(iterations)
+            multi_analysis = MonteCarloComplexityAnalyzer.analyze_multi(iterations, num_threads)
+            complexity_text = f"Complexité:\nMONO: {mono_analysis['complexity']}\nMULTI: {multi_analysis['complexity']}"
+            estimated_times = [mono_analysis['estimated_time_seconds'], multi_analysis['estimated_time_seconds']]
+        elif task_type == 'statistics':
+            array_size = results.get('array_size', 1000000)
+            num_threads = results.get('num_threads', 4)
+            mono_analysis = StatisticsComplexityAnalyzer.analyze_mono(array_size)
+            multi_analysis = StatisticsComplexityAnalyzer.analyze_multi(array_size, num_threads)
+            complexity_text = f"Complexité:\nMONO: {mono_analysis['complexity']}\nMULTI: {multi_analysis['complexity']}"
+            estimated_times = [mono_analysis['estimated_time_seconds'], multi_analysis['estimated_time_seconds']]
+        
+        # Afficher les temps estimés si disponibles
+        if estimated_times and all(t > 0 for t in estimated_times):
+            # Ajouter une barre pour les temps estimés (en transparence)
+            estimated_bars = ax.bar(methods, estimated_times, color=colors, alpha=0.3, 
+                                   edgecolor='gray', linewidth=1, linestyle='--', label='Temps estimé')
+            for bar, est_time in zip(estimated_bars, estimated_times):
+                height = bar.get_height()
+                ax.text(bar.get_x() + bar.get_width()/2., height,
+                        f'est: {est_time:.4f}s',
+                        ha='center', va='bottom', fontsize=9, style='italic', color='gray')
+            
+            # Ajouter la légende
+            ax.legend(loc='upper right')
+            
+            # Ajouter le texte de complexité
+            ax.text(0.02, 0.98, complexity_text,
+                   transform=ax.transAxes, fontsize=10,
+                   verticalalignment='top', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.5))
+    except Exception as e:
+        # Si l'analyse de complexité échoue, continuer sans
+        pass
+    
     ax.set_ylabel('Temps d\'exécution (secondes)', fontsize=12)
-    ax.set_title(f'Comparaison des temps d\'exécution\nMatrice {results["matrix_size"]}x{results["matrix_size"]}, {results["num_threads"]} threads', 
-                 fontsize=14, fontweight='bold')
+    
+    # Titre selon le type de tâche
+    if task_type == 'matrix':
+        title = f'Comparaison des temps d\'exécution\nMatrice {results["matrix_size"]}x{results["matrix_size"]}, {results["num_threads"]} threads'
+    elif task_type == 'monte_carlo':
+        title = f'Comparaison Monte Carlo\n{results["iterations"]:,} itérations, {results["num_threads"]} threads'
+    elif task_type == 'statistics':
+        title = f'Comparaison Statistiques\nTableau {results["array_size"]:,} éléments, {results["num_threads"]} threads'
+    else:
+        title = 'Comparaison des temps d\'exécution'
+    
+    ax.set_title(title, fontsize=14, fontweight='bold')
     ax.grid(axis='y', alpha=0.3, linestyle='--')
     
     plt.tight_layout()

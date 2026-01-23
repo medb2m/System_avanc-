@@ -1,0 +1,201 @@
+{
+  "timestamp": "20260123_164124",
+  "matrix_size": 1500,
+  "language": "c",
+  "cpu_count_physical": 3,
+  "cpu_count_logical": 6,
+  "best_config": {
+    "name": "MULTI-6T",
+    "num_processes": 1,
+    "num_threads": 6,
+    "threads_per_process": 6,
+    "total_threads": 6,
+    "hybrid": false
+  },
+  "best_speedup": 4.921966334407484,
+  "best_efficiency": 82.03277224012474,
+  "results": [
+    {
+      "config": {
+        "name": "MONO",
+        "num_processes": 1,
+        "num_threads": 1,
+        "threads_per_process": 1,
+        "total_threads": 1,
+        "hybrid": false
+      },
+      "mono_time": 2.777411460876465,
+      "multi_time": 2.620273,
+      "speedup": 1.0599702629750658,
+      "efficiency": 105.99702629750658
+    },
+    {
+      "config": {
+        "name": "MULTI-2T",
+        "num_processes": 1,
+        "num_threads": 2,
+        "threads_per_process": 2,
+        "total_threads": 2,
+        "hybrid": false
+      },
+      "mono_time": 2.777411460876465,
+      "multi_time": 1.355056,
+      "speedup": 2.049665446207732,
+      "efficiency": 102.48327231038661
+    },
+    {
+      "config": {
+        "name": "MULTI-4T",
+        "num_processes": 1,
+        "num_threads": 4,
+        "threads_per_process": 4,
+        "total_threads": 4,
+        "hybrid": false
+      },
+      "mono_time": 2.777411460876465,
+      "multi_time": 0.731094,
+      "speedup": 3.7989799682071865,
+      "efficiency": 94.97449920517967
+    },
+    {
+      "config": {
+        "name": "MULTI-6T",
+        "num_processes": 1,
+        "num_threads": 6,
+        "threads_per_process": 6,
+        "total_threads": 6,
+        "hybrid": false
+      },
+      "mono_time": 2.777411460876465,
+      "multi_time": -0.789118,
+      "speedup": 0,
+      "efficiency": 0
+    },
+    {
+      "config": {
+        "name": "MULTI-3T",
+        "num_processes": 1,
+        "num_threads": 3,
+        "threads_per_process": 3,
+        "total_threads": 3,
+        "hybrid": false
+      },
+      "mono_time": 2.777411460876465,
+      "multi_time": 0.918714,
+      "speedup": 3.023151340761613,
+      "efficiency": 100.77171135872042
+    },
+    {
+      "config": {
+        "name": "MULTI-6T",
+        "num_processes": 1,
+        "num_threads": 6,
+        "threads_per_process": 6,
+        "total_threads": 6,
+        "hybrid": false
+      },
+      "mono_time": 2.777411460876465,
+      "multi_time": 0.564289,
+      "speedup": 4.921966334407484,
+      "efficiency": 82.03277224012474
+    },
+    {
+      "config": {
+        "name": "MULTI-2P",
+        "num_processes": 2,
+        "num_threads": 2,
+        "threads_per_process": 1,
+        "total_threads": 2,
+        "hybrid": false
+      },
+      "mono_time": 2.777411460876465,
+      "multi_time": 1.334036,
+      "speedup": 2.0819614019984956,
+      "efficiency": 104.09807009992478
+    },
+    {
+      "config": {
+        "name": "MULTI-3P",
+        "num_processes": 3,
+        "num_threads": 3,
+        "threads_per_process": 1,
+        "total_threads": 3,
+        "hybrid": false
+      },
+      "mono_time": 2.777411460876465,
+      "multi_time": 1.749744,
+      "speedup": 1.5873244662513286,
+      "efficiency": 52.91081554171095
+    },
+    {
+      "config": {
+        "name": "HYBRID-2P\u00d72T",
+        "num_processes": 2,
+        "num_threads": 4,
+        "threads_per_process": 2,
+        "total_threads": 4,
+        "hybrid": true
+      },
+      "mono_time": 2.777411460876465,
+      "multi_time": 1.880687,
+      "speedup": 1.476806858810884,
+      "efficiency": 36.9201714702721
+    },
+    {
+      "config": {
+        "name": "HYBRID-2P\u00d73T",
+        "num_processes": 2,
+        "num_threads": 6,
+        "threads_per_process": 3,
+        "total_threads": 6,
+        "hybrid": true
+      },
+      "mono_time": 2.777411460876465,
+      "multi_time": 1.779762,
+      "speedup": 1.5605521754461915,
+      "efficiency": 26.009202924103192
+    },
+    {
+      "config": {
+        "name": "HYBRID-3P\u00d72T",
+        "num_processes": 3,
+        "num_threads": 6,
+        "threads_per_process": 2,
+        "total_threads": 6,
+        "hybrid": true
+      },
+      "mono_time": 2.777411460876465,
+      "multi_time": 1.53376,
+      "speedup": 1.8108514114831948,
+      "efficiency": 30.180856858053247
+    },
+    {
+      "config": {
+        "name": "HYBRID-1P\u00d72T",
+        "num_processes": 1,
+        "num_threads": 2,
+        "threads_per_process": 2,
+        "total_threads": 2,
+        "hybrid": true
+      },
+      "mono_time": 2.777411460876465,
+      "multi_time": 2.418348,
+      "speedup": 1.1484746863877593,
+      "efficiency": 57.42373431938796
+    },
+    {
+      "config": {
+        "name": "HYBRID-2P\u00d71T",
+        "num_processes": 2,
+        "num_threads": 2,
+        "threads_per_process": 1,
+        "total_threads": 2,
+        "hybrid": true
+      },
+      "mono_time": 2.777411460876465,
+      "multi_time": 2.472617,
+      "speedup": 1.1232679630029498,
+      "efficiency": 56.16339815014749
+    }
+  ]
+}

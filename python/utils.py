@@ -65,16 +65,33 @@ def list_executions():
         try:
             data = load_execution_data(execution_id)
             if data:
-                executions.append({
+                # Déterminer le type de tâche
+                task_type = data.get('task_type') or data.get('type', 'unknown')
+                
+                exec_info = {
                     'id': execution_id,
                     'timestamp': data.get('timestamp', execution_id),
-                    'type': data.get('type', 'unknown'),
+                    'task_type': task_type,
+                    'type': task_type,  # Compatibilité
                     'language': data.get('language', 'Python'),
                     'mono_time': data.get('mono_time', 0),
                     'multi_time': data.get('multi_time', 0),
-                    'matrix_size': data.get('matrix_size', 0),
-                    'num_threads': data.get('num_threads', 0)
-                })
+                    'num_threads': data.get('num_threads', 0),
+                    'speedup': data.get('speedup', 0)
+                }
+                
+                # Ajouter les champs spécifiques selon le type
+                if task_type in ['matrix', 'matrix_multiply']:
+                    exec_info['matrix_size'] = data.get('matrix_size', 0)
+                elif task_type == 'monte_carlo':
+                    exec_info['iterations'] = data.get('iterations', 0)
+                elif task_type == 'statistics':
+                    exec_info['array_size'] = data.get('array_size', 0)
+                elif task_type == 'file_processing':
+                    exec_info['num_files'] = data.get('num_files', 0)
+                    exec_info['file_size_kb'] = data.get('file_size_kb', 0)
+                
+                executions.append(exec_info)
         except Exception as e:
             # Ignorer les fichiers corrompus
             continue

@@ -1,97 +1,126 @@
-# Démarrage rapide
+# Guide de Démarrage Rapide
 
-## 📦 Pas encore installé ?
-
-Si vous n'avez pas encore installé le projet, utilisez la commande magique :
+## Installation (< 2 minutes)
 
 ```bash
+# 1. Installer les dépendances Python
 ./install.sh
+
+# 2. Compiler les programmes C
+cd c && make && cd ..
+
+# 3. Lancer le terminal
+./run.sh
 ```
 
-Ce script installe **TOUT** automatiquement (dépendances système, Python, compilation C).
+## Première utilisation
 
-## ✅ Installation terminée !
+### 1. Sélectionnez votre langage
+```
+Votre choix (1-3): 1    # Python
+ou
+Votre choix (1-3): 2    # C
+```
 
-Votre environnement est maintenant configuré. Voici comment utiliser le projet :
+### 2. Choisissez une tâche
+```
+Votre choix: 1    # Multiplication de matrices
+```
 
-## Utilisation
+### 3. Configurez les paramètres
+```
+Taille de la matrice: 1500
+Mode hybride? (o/n): n
+```
 
-### 1. Terminal interactif
+### 4. Observez les résultats
+Le terminal affiche :
+- Temps MONO (séquentiel)
+- Temps MULTI (parallèle)
+- Speedup obtenu
+- Efficacité
+- Visualisation en temps réel
 
-Lancez le terminal pour effectuer des calculs :
+## Exemples rapides
 
+### Test simple (Python, matrice 1000x1000)
 ```bash
-./run_terminal.sh
+./run.sh
+# Choix: 1 (Python)
+# Tâche: 1 (Matrices)
+# Taille: 1000
+# Hybride: n
 ```
 
-Ou manuellement :
+### Test optimisé (C, matrice 1500x1500, 6 threads)
 ```bash
-source venv/bin/activate
-python3 python/terminal.py
+./run.sh
+# Choix: 2 (C)
+# Tâche: 1 (Matrices)
+# Taille: 1500
+# Hybride: n
+# Threads: 6
 ```
 
-Dans le terminal :
-- Choisissez l'option **1** pour lancer un calcul
-- Entrez la taille de la matrice (ex: 1000)
-- Entrez le nombre de threads (ex: 4)
-- Observez les progress bars et l'historique en temps réel !
-
-### 2. Visualiser les graphes
-
-Dans un **nouveau terminal**, lancez le serveur web :
-
+### Benchmark automatique
 ```bash
-./run_server.sh
+./run_benchmark.sh --matrix-size 1500 --language c
 ```
 
-Puis ouvrez votre navigateur sur : **http://localhost:4321**
+## Résultats attendus
 
-Vous pourrez :
-- Voir la liste de toutes vos exécutions
-- Sélectionner une exécution
-- Choisir un type de graphe à afficher
-- Voir les statistiques détaillées
-
-### 3. Test rapide
-
-Pour tester rapidement avec une petite matrice :
-
-```bash
-source venv/bin/activate
-python3 test_quick.py
-```
-
-## Structure des fichiers
-
-- `python/` - Code Python (calculs, terminal, graphes)
-- `web/` - Serveur web et interface
-- `results/` - Résultats et graphes générés
-- `venv/` - Environnement virtuel Python (ne pas modifier)
+| Configuration | Speedup attendu | Efficacité |
+|--------------|----------------|------------|
+| Python 2 proc | 1.8-2x | 90-100% |
+| Python 4 proc | 3-3.5x | 75-87% |
+| C 3 threads | 2.8-3x | 93-100% |
+| C 6 threads | 5-5.5x | 83-92% |
 
 ## Commandes utiles
 
 ```bash
-# Activer l'environnement virtuel
-source venv/bin/activate
+# Terminal unifié
+./run.sh
 
-# Lancer le terminal
+# Terminal Python uniquement
 ./run_terminal.sh
 
-# Lancer le serveur web
-./run_server.sh
+# Terminal C uniquement
+./run_terminal_c.sh
 
-# Test rapide
-python3 test_quick.py
+# Benchmark complet
+./run_benchmark.sh --matrix-size 1500 --language c
 
-# Nettoyer les résultats
-rm -rf results/*
+# Recompiler les programmes C
+cd c && make clean && make && cd ..
 
-# Recompiler le serveur
-make clean && make
+# Voir l'historique des exécutions
+# (Option 5 dans le terminal)
 ```
 
-## Besoin d'aide ?
+## Dépannage rapide
 
-- Voir [README.md](README.md) pour la documentation complète
-- Voir [USAGE.md](USAGE.md) pour le guide d'utilisation détaillé
-- Voir [INSTALL.md](INSTALL.md) pour les problèmes d'installation
+### Erreur: `ModuleNotFoundError: No module named 'numpy'`
+```bash
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
+### Erreur: `calculator_mono not found`
+```bash
+cd c && make && cd ..
+```
+
+### Performances faibles
+1. Utilisez C au lieu de Python
+2. Évitez le mode hybride en Python
+3. Utilisez un nombre de threads égal au nombre de cœurs physiques
+4. Essayez différentes tailles de matrices
+
+## Prochaines étapes
+
+1. Explorez différentes tailles de matrices
+2. Testez Monte Carlo et statistiques
+3. Comparez Python vs C
+4. Utilisez le benchmark optimizer pour trouver la config optimale
+5. Visualisez les graphiques générés dans `executions/`

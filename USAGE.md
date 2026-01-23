@@ -1,120 +1,280 @@
-# Guide d'utilisation
+# Guide d'Utilisation Détaillé
 
-## Installation
+## Démarrage du Terminal Unifié
 
-### Installation automatique (recommandé)
-
+### Lancement
 ```bash
-chmod +x setup.sh
-./setup.sh
+./run.sh
 ```
 
-### Installation manuelle
+### Menu de sélection du langage
 
-1. **Créer un environnement virtuel Python:**
+Le terminal vous demande d'abord de choisir le langage :
 
-   ```bash
-   python3 -m venv venv
-   source venv/bin/activate
-   ```
-
-2. **Installer les dépendances:**
-
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-   Ou directement:
-   ```bash
-   pip install numpy matplotlib rich psutil
-   ```
-
-### 2. Compiler le serveur web
-
-```bash
-make
+```
+╭────────────────────────────── Choix du langage ──────────────────────────────╮
+│ Sélectionnez le langage d'exécution:                                         │
+│                                                                              │
+│ 1. Python - Utilise multiprocessing pour contourner le GIL                   │
+│ 2. C (pthread) - Vrai parallélisme sans GIL                                  │
+│ 3. Quitter                                                                   │
+╰──────────────────────────────────────────────────────────────────────────────╯
 ```
 
-Ou manuellement:
-```bash
-gcc -Wall -Wextra -O2 -pthread -o web/server web/server.c
+## Tâches disponibles
+
+### 1. Multiplication de Matrices (O(n³))
+
+**But** : Comparer les performances de calcul matriciel
+
+**Paramètres** :
+- Taille de la matrice (défaut: 1000)
+- Mode hybride (processus × threads)
+- Nombre de threads/processus
+
+**Exemple** :
+```
+Taille de la matrice: 1500
+Mode hybride? (o/n): n
+Nombre de processus: 6
 ```
 
-## Utilisation
+**Résultats affichés** :
+- Temps MONO vs MULTI
+- Speedup (exemple: 5.2x)
+- Efficacité (exemple: 87%)
+- Visualisation CPU en temps réel
 
-### Terminal interactif
+### 2. Simulation Monte Carlo - Calcul de Pi (O(n))
 
-Lancer le terminal interactif pour effectuer des calculs:
+**But** : Estimer π avec des méthodes probabilistes
 
-```bash
-python3 python/terminal.py
+**Paramètres** :
+- Nombre d'itérations (défaut: 10,000,000)
+- Nombre de threads
+
+**Exemple** :
+```
+Nombre d'itérations: 10000000
+Nombre de threads: 4
 ```
 
-Ou utiliser le script:
-```bash
-./run_terminal.sh
+**Résultats affichés** :
+- Valeur de π estimée
+- Erreur par rapport à π réel
+- Speedup
+
+### 3. Calculs Statistiques (O(n))
+
+**But** : Calculer moyenne, min, max, variance sur grand tableau
+
+**Paramètres** :
+- Taille du tableau (défaut: 1,000,000)
+- Nombre de threads
+
+**Résultats affichés** :
+- Statistiques calculées
+- Temps de calcul
+- Speedup
+
+### 4. Traitement de Fichiers (O(n×m))
+
+**But** : Calculer hash MD5 en parallèle
+
+**Paramètres** :
+- Nombre de fichiers
+- Taille par fichier (KB)
+- Nombre de threads
+
+## Modes de parallélisme
+
+### Mode MONO (Séquentiel)
+- Un seul thread/processus
+- Baseline pour comparaison
+- Toujours exécuté en premier
+
+### Mode MULTI (Simple)
+**Python** : Multi-processing (plusieurs processus, 1 thread chacun)
+**C** : Multi-threading (plusieurs threads)
+
+**Recommandations** :
+- Python : Utiliser autant de processus que de cœurs physiques
+- C : Utiliser autant de threads que de cœurs logiques
+
+### Mode HYBRID (Processus × Threads)
+**Python** : ⚠️ Inefficace à cause du GIL
+**C** : ⚠️ Problèmes de mémoire partagée
+
+**Recommandation** : Éviter le mode hybride, utiliser MULTI simple
+
+## Interprétation des résultats
+
+### Speedup
+```
+Speedup = Temps MONO / Temps MULTI
 ```
 
-Dans le terminal, vous pouvez:
-1. Lancer un calcul (multiplication de matrices)
-2. Voir l'historique des exécutions
-3. Quitter
+- Speedup de 4x avec 4 threads = idéal (efficacité 100%)
+- Speedup de 3.5x avec 4 threads = très bon (efficacité 87.5%)
+- Speedup de 2x avec 4 threads = acceptable (efficacité 50%)
+- Speedup < 1x = mauvaise configuration
 
-### Serveur web
-
-Pour visualiser les graphes dans le navigateur:
-
-```bash
-./run_server.sh
+### Efficacité
+```
+Efficacité = (Speedup / Nombre de threads) × 100%
 ```
 
-Ou manuellement:
-```bash
-make run
+- 90-100% : Excellent
+- 70-90% : Très bon
+- 50-70% : Bon
+- 30-50% : Acceptable
+- < 30% : À améliorer
+
+### Visualisation en temps réel
+
+#### Utilisation CPU par cœur
+```
+╭───────── MULTI-thread - Utilisation CPU par Cœur ─────────╮
+│   Core 0     ████████████████████               100.0%    │
+│   Core 1     ████████████████████               100.0%    │
+│   Core 2     ████████████████████               100.0%    │
+│   Core 3     ███████████████░░░░░                75.0%    │
+╰───────────────────────────────────────────────────────────╯
 ```
 
-Puis ouvrir dans votre navigateur: http://localhost:4321
+#### Répartition du travail
+```
+╭──────────── MULTI-thread - Répartition du Travail ────────╮
+│   Thread 0     ● Actif       ██████████████░░ 70%  [ACTIF]│
+│   Thread 1     ● Actif       ███████████████ 75%  [ACTIF]│
+│   Thread 2     ● Actif       ████████████░░░ 60%  [ACTIF]│
+│   Thread 3     ○ Inactif     ░░░░░░░░░░░░░░░  0%         │
+╰───────────────────────────────────────────────────────────╯
+```
 
-## Exemple de calcul
+## Conseils pour de bonnes performances
 
-1. Lancez le terminal interactif
-2. Choisissez l'option 1 (Lancer un calcul)
-3. Entrez la taille de la matrice (ex: 1000)
-4. Entrez le nombre de threads (ex: 4)
-5. Observez les progress bars et l'historique en temps réel
-6. Les résultats sont sauvegardés automatiquement dans `results/`
-7. Les graphes sont générés automatiquement
+### Choix de langage
 
-## Structure des résultats
+**Utilisez Python si** :
+- Prototypage rapide
+- Intégration avec bibliothèques Python
+- Performances acceptables suffisent
 
-Chaque exécution génère:
-- Un fichier JSON avec les données complètes: `results/execution_TIMESTAMP.json`
-- 5 graphes PNG:
-  - `time_comparison_TIMESTAMP.png` - Comparaison des temps
-  - `speedup_TIMESTAMP.png` - Speedup
-  - `cpu_usage_TIMESTAMP.png` - Utilisation CPU
-  - `memory_usage_TIMESTAMP.png` - Utilisation mémoire
-  - `efficiency_TIMESTAMP.png` - Efficacité
+**Utilisez C si** :
+- Performances maximales requises
+- Calculs très intensifs
+- Production avec grandes matrices
 
-## Visualisation web
+### Configuration optimale
 
-1. Démarrez le serveur web
-2. Ouvrez http://localhost:4321
-3. Sélectionnez une exécution dans la liste de gauche
-4. Choisissez un graphe à afficher dans le menu déroulant
-5. Le graphe s'affiche automatiquement
+**Pour 6 cœurs physiques** :
+- Python : 6 processus, 1 thread/processus
+- C : 6 threads (ou 12 avec hyperthreading)
+
+**Pour grandes matrices (>1500)** :
+- C recommandé
+- 6-8 threads optimal
+- Speedup attendu : 5-6x
+
+**Pour petites matrices (<500)** :
+- Overhead de parallélisation peut dominer
+- Considérer mono-thread
+
+## Benchmark automatique
+
+Pour trouver automatiquement la meilleure configuration :
+
+```bash
+./run_benchmark.sh --matrix-size 1500 --language c
+```
+
+Le script teste :
+- MONO (baseline)
+- MULTI avec 2, 3, 4, 6 threads
+- HYBRID avec différentes combinaisons
+
+Et affiche :
+- Tableau comparatif complet
+- Meilleure configuration
+- Recommandations
+
+## Visualisation graphique
+
+Les graphiques sont générés automatiquement dans `executions/<ID>/` :
+- `time_comparison.png` : Comparaison des temps
+- `speedup_efficiency.png` : Speedup et efficacité
+- `cpu_memory_usage.png` : Utilisation ressources
+
+Pour visualiser via web :
+```bash
+./start_server.sh
+# Ouvrir http://localhost:4321
+```
+
+## Historique des exécutions
+
+Option 5 du menu affiche :
+- ID d'exécution
+- Type de tâche
+- Langage utilisé
+- Temps MONO et MULTI
+- Speedup obtenu
+
+Les données complètes sont dans `executions/<ID>/results.json`
 
 ## Dépannage
 
-### Le serveur ne compile pas
-- Vérifiez que vous avez `gcc` installé
-- Vérifiez que vous avez les headers de développement: `sudo apt-get install build-essential`
+### "calculator_mono not found"
+```bash
+cd c && make && cd ..
+```
 
-### Les graphes ne s'affichent pas
-- Vérifiez que le répertoire `results/` existe
-- Vérifiez que les fichiers PNG ont été générés
-- Vérifiez les logs du serveur dans le terminal
+### "ModuleNotFoundError: No module named 'psutil'"
+```bash
+source venv/bin/activate
+pip install -r requirements.txt
+```
 
-### Erreur Python
-- Vérifiez que toutes les dépendances sont installées: `pip list`
-- Vérifiez la version de Python: `python3 --version` (recommandé: 3.8+)
+### Performances faibles en Python
+- Normal à cause du GIL
+- Utiliser C pour meilleures performances
+- Éviter threads_per_process > 1
+
+### Speedup < 1.0
+- Overhead de parallélisation trop élevé
+- Matrice trop petite
+- Trop de threads pour trop peu de travail
+- Essayer avec matrice plus grande
+
+## Exemples complets
+
+### Exemple 1 : Comparaison Python vs C
+```bash
+# Test Python
+./run.sh
+# Choix: 1 (Python), Tâche: 1, Taille: 1500, Threads: 6
+# Résultat attendu: Speedup 4-5x
+
+# Test C
+./run.sh
+# Choix: 2 (C), Tâche: 1, Taille: 1500, Threads: 6
+# Résultat attendu: Speedup 5-6x
+```
+
+### Exemple 2 : Monte Carlo
+```bash
+./run.sh
+# Choix: 2 (C)
+# Tâche: 2 (Monte Carlo)
+# Itérations: 10000000
+# Threads: 4
+# Résultat: π ≈ 3.14159..., Speedup ~3.8x
+```
+
+### Exemple 3 : Benchmark complet
+```bash
+./run_benchmark.sh --matrix-size 2000 --language c
+# Teste toutes les configurations
+# Identifie la meilleure automatiquement
+```

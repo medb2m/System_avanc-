@@ -30,14 +30,22 @@
                 <div id="execution-details" class="execution-details" style="display: none;">
                     <div class="execution-header">
                         <h2 id="execution-title">Exécution</h2>
+                        <div id="task-type-badge" class="task-type-badge"></div>
                         <div class="execution-info">
-                            <div class="info-item">
-                                <span class="label">Taille matrice:</span>
-                                <span id="matrix-size">-</span>
+                            <div id="task-specific-info" class="task-specific-info">
+                                <!-- Rempli dynamiquement selon le type de tâche -->
                             </div>
                             <div class="info-item">
-                                <span class="label">Threads:</span>
+                                <span class="label">Langage:</span>
+                                <span id="language">-</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="label">Threads/Processus:</span>
                                 <span id="num-threads">-</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="label">Cœurs CPU disponibles:</span>
+                                <span id="cpu-cores">-</span>
                             </div>
                             <div class="info-item">
                                 <span class="label">Temps MONO:</span>
