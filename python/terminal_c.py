@@ -30,6 +30,7 @@ from complexity import (
 from realtime_visualizer import RealtimeVisualizer
 from benchmark_utils import BenchmarkRunner
 from process_monitor import ProcessMonitor
+from threading_challenges import ThreadingChallengesDemo
 import threading
 import math
 
@@ -678,10 +679,12 @@ class InteractiveTerminalC:
             "   [dim]10M itérations pour estimer π avec parallélisme embarrassant[/dim]\n\n"
             "[green]3.[/green] Calculs statistiques (O(n))\n"
             "   [dim]Moyenne, min, max, variance sur un grand tableau[/dim]\n\n"
-            "[green]4.[/green] Traitement de fichiers (O(F×L)) ✨ NOUVEAU\n"
+            "[green]4.[/green] Traitement de fichiers (O(F×L))\n"
             "   [dim]Lecture et analyse de multiples fichiers texte[/dim]\n\n"
-            "[yellow]5.[/yellow] Voir l'historique des exécutions\n"
-            "[yellow]6.[/yellow] Quitter\n\n"
+            "[bold red]5.[/bold red] 🎯 DÉFIS MULTI-THREADING (Cahier des charges) ✨\n"
+            "   [dim]Race conditions, Deadlocks, Overhead - Démos interactives[/dim]\n\n"
+            "[yellow]6.[/yellow] Voir l'historique des exécutions\n"
+            "[yellow]7.[/yellow] Quitter\n\n"
                 "[dim]Note: Multi-threading optimisé pour efficacité maximale (70-95%)[/dim]",
             title="Menu Principal - Terminal C",
             border_style="cyan",
@@ -1166,6 +1169,12 @@ class InteractiveTerminalC:
                         console.print("[red]Erreur: Veuillez entrer des nombres valides[/red]")
             
             elif choice == "5":
+                # Démonstrations des défis du multi-threading
+                console.print("\n")
+                challenges_demo = ThreadingChallengesDemo()
+                challenges_demo.interactive_menu()
+            
+            elif choice == "6":
                 executions = list_executions()
                 if executions:
                     table = Table(title="Exécutions précédentes", box=box.ROUNDED)
@@ -1196,7 +1205,7 @@ class InteractiveTerminalC:
                 else:
                     console.print("[yellow]Aucune exécution trouvée[/yellow]")
             
-            elif choice == "6":
+            elif choice == "7":
                 console.print("[cyan]Au revoir![/cyan]")
                 break
             

@@ -66,8 +66,41 @@ $(TARGET_FILE_MULTI): file_processing_multi.c
 	$(CC) $(CFLAGS) -o $(TARGET_FILE_MULTI) file_processing_multi.c
 	@echo "✓ $(TARGET_FILE_MULTI) compilé"
 
+# ==================================================
+# DÉMONSTRATIONS DÉFIS MULTI-THREADING
+# ==================================================
+DEMO_DIR = demos
+DEMO_RACE_BUGGY = $(DEMO_DIR)/race_condition_buggy
+DEMO_RACE_FIXED = $(DEMO_DIR)/race_condition_fixed
+DEMO_DEADLOCK = $(DEMO_DIR)/deadlock_demo
+DEMO_OVERHEAD = $(DEMO_DIR)/overhead_demo
+
+ALL_DEMOS = $(DEMO_RACE_BUGGY) $(DEMO_RACE_FIXED) $(DEMO_DEADLOCK) $(DEMO_OVERHEAD)
+
+.PHONY: demos
+
+demos: $(ALL_DEMOS)
+	@echo "✓ Toutes les démonstrations compilées"
+
+$(DEMO_RACE_BUGGY): $(DEMO_DIR)/race_condition_buggy.c
+	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
+	@echo "✓ race_condition_buggy compilé"
+
+$(DEMO_RACE_FIXED): $(DEMO_DIR)/race_condition_fixed.c
+	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
+	@echo "✓ race_condition_fixed compilé"
+
+$(DEMO_DEADLOCK): $(DEMO_DIR)/deadlock_demo.c
+	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
+	@echo "✓ deadlock_demo compilé"
+
+$(DEMO_OVERHEAD): $(DEMO_DIR)/overhead_demo.c
+	$(CC) -O2 -pthread -o $@ $< -lm
+	@echo "✓ overhead_demo compilé"
+
 clean:
 	rm -f $(ALL_TARGETS)
+	rm -f $(ALL_DEMOS)
 	@echo "✓ Nettoyage terminé"
 
 install: all
